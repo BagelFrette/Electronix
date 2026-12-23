@@ -8,8 +8,9 @@
 /* Layout : une colonne façon app mobile (max 560px), barre d'onglets fixe en bas, fiches en feuille glissante. */
 :root {
   --bg: #F1F3F6; --surface: #FFFFFF; --surface-2: #E8ECF1; --fg: #16202B; --muted: #5A6576; --line: #D7DDE5;
-  --accent: #B85A22; --accent-ink: #FFFFFF;
-  --warn: #C77700; --crit: #C62F2F; --ok: #2E8B57;
+  --accent: #A24F1E; --accent-ink: #FFFFFF;
+  --warn: #915700; --crit: #C02E2E; --ok: #2E8B57;
+  --crit-plein: #C02E2E; /* fond du bouton de suppression, le même de jour et de nuit : le blanc y reste lisible */
   --f-cerveaux: #6E52E8; --f-capteurs: #0D8F8F; --f-lumiere: #C98A00; --f-boutons: #D9483A; --f-comm: #2C6FD6;
   --f-base: #8A5A32; --f-connect: #2F8A4F; --f-son: #C43C7A; --f-atelier: #5E6C80;
   --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
@@ -52,7 +53,7 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; 
 .search > svg { position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
 .search .clear { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--muted); }
 
-main { padding-block: 4px 110px; display: grid; gap: 22px; }
+main { padding-block: 4px 110px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 h2 { font: 600 13px/1.2 var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
 h1.view { font: 700 26px/1.1 var(--display); margin: 4px 0 0; text-wrap: balance; }
 .sub { color: var(--muted); margin: 4px 0 0; }
@@ -98,9 +99,10 @@ h1.view { font: 700 26px/1.1 var(--display); margin: 4px 0 0; text-wrap: balance
 .list { display: grid; gap: 8px; }
 .card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 10px 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .card .ic { width: 44px; height: 44px; }
-.card .body { min-width: 0; border: 0; background: none; padding: 0; text-align: left; display: grid; gap: 2px; }
+.card .body { min-width: 0; border: 0; background: none; padding: 0; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .card .nm { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .card .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.card .meta .car { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
 .chip.kit { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .chip.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
@@ -123,7 +125,7 @@ h1.view { font: 700 26px/1.1 var(--display); margin: 4px 0 0; text-wrap: balance
 .btn svg { width: 18px; height: 18px; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .btn.danger { color: var(--crit); }
-.btn.danger.solid { background: var(--crit); color: #fff; border-color: transparent; }
+.btn.danger.solid { background: var(--crit-plein); color: #fff; border-color: transparent; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 /* Encarts */
@@ -138,7 +140,7 @@ h1.view { font: 700 26px/1.1 var(--display); margin: 4px 0 0; text-wrap: balance
 .fav-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); max-width: 220px; }
 .fav-chip .ic { width: 30px; height: 30px; border-radius: 8px; }
 .fav-chip span { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fav-chip .mono { font-size: 12px; color: var(--muted); font-weight: 500; }
+.fav-chip .mono { flex: none; font-size: 12px; color: var(--muted); font-weight: 500; }
 
 /* Kits */
 .kit-card { display: grid; gap: 8px; padding: 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: inherit; }
@@ -192,6 +194,29 @@ form.edit textarea { min-height: 76px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 
+<script>
+// Mode jour ou nuit choisi avec le bouton de l'en-tête. Sans choix, l'app suit le réglage de l'appareil ou de claude.ai.
+(() => {
+  const root = document.documentElement, sys = matchMedia("(prefers-color-scheme: dark)");
+  let choix = null;
+  try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") choix = t; } catch {}
+  const nuit = () => root.dataset.theme ? root.dataset.theme === "dark" : sys.matches;
+  const bouton = () => {
+    const b = document.getElementById("theme"); if (!b) return;
+    const t = nuit() ? "Passer en mode jour" : "Passer en mode nuit";
+    b.setAttribute("aria-label", t); b.title = t;
+    b.querySelector("use").setAttribute("href", nuit() ? "#i-sun" : "#i-moon");
+  };
+  const appliquer = () => { if (choix && root.dataset.theme !== choix) root.dataset.theme = choix; bouton(); };
+  // claude.ai peut réécrire data-theme quand son propre réglage change : le choix fait ici reste prioritaire.
+  new MutationObserver(appliquer).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  sys.addEventListener("change", bouton);
+  document.addEventListener("DOMContentLoaded", bouton);
+  window.basculerTheme = () => { choix = nuit() ? "light" : "dark"; try { localStorage.setItem("theme", choix); } catch {} appliquer(); };
+  appliquer();
+})();
+</script>
+
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></symbol>
@@ -204,6 +229,8 @@ form.edit textarea { min-height: 76px; resize: vertical; }
     <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></symbol>
@@ -214,6 +241,7 @@ form.edit textarea { min-height: 76px; resize: vertical; }
   <div class="wrap">
     <div class="top-row">
       <div class="brand"><span id="logo" style="display:flex"></span>Électronix</div>
+      <button class="icon-btn" type="button" id="theme" data-act="theme" aria-label="Passer en mode nuit"><svg><use href="#i-moon"/></svg></button>
       <button class="icon-btn" type="button" data-act="menu" aria-label="Importer ou exporter Excel"><svg><use href="#i-more"/></svg></button>
     </div>
     <div class="search">
@@ -271,7 +299,7 @@ const S = {
   canWrite: true, pending: new Map(), chart: "refs", sort: "ordre", search: "",
   sheet: null,
 };
-let db = null, downloads = null;
+let db = null, downloads = null, local = false;
 
 const qtyOf = it => S.pending.has(it.id) ? S.pending.get(it.id) : (Number(it.qty) || 0);
 const level = it => {
@@ -365,7 +393,7 @@ function card(it) {
     ${itemIcon(it)}
     <button type="button" class="body" data-act="open" data-id="${esc(it.id)}">
       <span class="nm">${esc(it.nom)}${it.fav ? ` ${icon("star", "star")}` : ""}</span>
-      <span class="meta">${it.ref ? `<span class="mono">${esc(it.ref)}</span>` : ""}${it.kit ? `<span class="chip kit">${esc(it.kit)}</span>` : ""}${tag}</span>
+      <span class="meta">${it.ref ? `<span class="mono">${esc(it.ref)}</span>` : it.caract ? `<span class="car">${esc(it.caract)}</span>` : ""}${it.kit ? `<span class="chip kit">${esc(it.kit)}</span>` : ""}${tag}</span>
     </button>
     ${stepper(it)}
   </div>`;
@@ -496,12 +524,26 @@ function vFavs() {
   return `<div><h1 class="view">Favoris</h1><p class="sub">Tes composants épinglés</p></div>
   ${l.length ? `<div class="list">${l.map(card).join("")}</div>` : `<div class="panel empty">Aucun favori. Ouvre une fiche et touche l'étoile pour l'épingler ici.</div>`}`;
 }
+// Un mot qui contient un chiffre se cherche aussi sans tenir compte des espaces, des tirets et de la virgule :
+// « 10k » trouve « 10 kΩ » mais pas « 110 kΩ », « hcsr04 » trouve « HC-SR04 ».
+const isDigit = c => c >= "0" && c <= "9";
+function loose(term) {
+  const cs = [...term.replace(/[\s_-]/g, "")];
+  if (!cs.some(isDigit)) return null;
+  let re = isDigit(cs[0]) ? "(?:^|[^\\d.,])" : "";
+  cs.forEach((c, i) => {
+    const p = cs[i - 1];
+    if (p) re += isDigit(p) !== isDigit(c) && !/[.,]/.test(p + c) ? "[\\s-]?" : isDigit(c) ? "" : "-?";
+    re += /[.,]/.test(c) ? "[.,]" : c.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+  });
+  return new RegExp(re);
+}
 function vSearch() {
   const st = statusBlock(); if (st) return st;
-  const terms = norm(S.search).split(/\s+/).filter(Boolean);
+  const terms = norm(S.search).replace(/×/g, "x").split(/\s+/).filter(Boolean).map(t => ({ t, re: loose(t) }));
   const l = sorted(all().filter(it => {
-    const hay = norm([it.nom, it.ref, it.caract, it.notes, it.kit, famOf(it).label, it.categorie].join(" "));
-    return terms.every(t => hay.includes(t));
+    const hay = norm([it.nom, it.ref, it.caract, it.notes, it.kit, famOf(it).label, it.categorie].join(" ")).replace(/×/g, "x");
+    return terms.every(({ t, re }) => hay.includes(t) || (re && re.test(hay)));
   }));
   return `<div><h1 class="view">Recherche</h1><p class="sub">${l.length} résultat${l.length > 1 ? "s" : ""} pour « ${esc(S.search)} »</p></div>
   ${l.length ? `<div class="list">${l.map(card).join("")}</div>` : `<div class="panel empty">Aucun composant ne correspond. Essaie une référence (ex. HC-SR04) ou un mot du nom.</div>`}`;
@@ -586,6 +628,7 @@ function renderSheet() {
       ${downloads ? "" : `<p class="sub" style="margin:0">L'export n'est pas disponible dans cette vue.</p>`}
       <div class="def"><span class="k">Importer</span><p>Choisis un fichier Excel (ton ancien format ou un export de l'app). Les lignes reconnues sont mises à jour, les nouvelles sont ajoutées. Rien n'est supprimé.</p></div>
       <button class="btn" type="button" data-act="import" ${S.canWrite && db ? "" : "disabled"}>${icon("up")}Choisir un fichier Excel</button>
+      ${local ? `<p class="sub" style="margin:0">Ton inventaire est enregistré dans ce navigateur seulement. Exporte-le de temps en temps pour en garder une copie.</p>` : ""}
       ${sh.msg ? `<div class="notice">${esc(sh.msg)}</div>` : ""}`;
   } else if (sh.mode === "import") {
     const p = sh.plan;
@@ -814,6 +857,7 @@ document.addEventListener("click", ev => {
     case "del": S.sheet.confirmDel = true; renderSheet(); break;
     case "del-no": S.sheet.confirmDel = false; renderSheet(); break;
     case "del-yes": { const did = S.sheet.id; enqueue(did, () => db.doc("items/" + did).delete()).then(() => toast("Composant supprimé")); closeSheet(); break; }
+    case "theme": window.basculerTheme(); break;
     case "menu": openSheet({ mode: "menu" }); break;
     case "export": doExport(); break;
     case "import": document.getElementById("file").click(); break;
@@ -836,14 +880,53 @@ window.addEventListener("hashchange", () => { if (S.search) { qInput.value = "";
 
 try { const t = localStorage.getItem("tri"); if (["ordre", "nom", "qty"].includes(t)) S.sort = t; } catch {}
 
+/* ---------- Hors de claude.ai : inventaire gardé dans le navigateur ---------- */
+// Même interface que la base de l'artifact, limitée à ce que l'app utilise. Vide tant qu'on n'a rien importé ou ajouté.
+function localDb() {
+  const KEY = "electronix-inventaire", subs = [];
+  const read = () => JSON.parse(localStorage.getItem(KEY) || "{}");
+  const emit = () => {
+    const docs = Object.entries(read()).map(([id, data]) => ({ id, data: () => data }));
+    subs.forEach(cb => cb({ docs, metadata: { fromCache: false } }));
+  };
+  const change = fn => {
+    const o = read(); fn(o);
+    try { localStorage.setItem(KEY, JSON.stringify(o)); }
+    catch (e) { throw Object.assign(new Error("Stockage plein"), { code: "quota_exceeded" }); }
+    emit();
+  };
+  window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) emit(); });  // autre onglet ouvert
+  return {
+    doc: path => {
+      const id = path.split("/")[1];
+      return {
+        set: async data => change(o => { o[id] = data; }),
+        update: async data => change(o => { if (!o[id]) throw Object.assign(new Error("Introuvable"), { code: "not_found" }); Object.assign(o[id], data); }),
+        delete: async () => change(o => { delete o[id]; }),
+      };
+    },
+    collection: () => ({ onSnapshot: (cb, fail) => { subs.push(cb); try { emit(); } catch { fail({ code: "unavailable" }); } } }),
+  };
+}
+const localDownloads = {
+  save: async ({ filename, data }) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  },
+};
+
 /* ---------- Démarrage ---------- */
 render();
 (async () => {
   const c = window.claude;
-  if (!c || !c.use) { S.error = "nodb"; render(); return; }
-  c.use("downloads").then(d => { downloads = d; if (S.sheet && S.sheet.mode === "menu") renderSheet(); });
-  c.use("user").then(async u => { if (!u) return; const w = await u.can("data.write"); if (w === false) { S.canWrite = false; render(); } });
-  db = await c.use("db");
+  if (!c || !c.use) { local = true; downloads = localDownloads; db = localDb(); }
+  else {
+    c.use("downloads").then(d => { downloads = d; if (S.sheet && S.sheet.mode === "menu") renderSheet(); });
+    c.use("user").then(async u => { if (!u) return; const w = await u.can("data.write"); if (w === false) { S.canWrite = false; render(); } });
+    db = await c.use("db");
+  }
   if (!db) { S.error = "nodb"; render(); return; }
   const timer = setTimeout(() => { if (!S.confirmed) { S.slow = true; render(); } }, 10000);
   db.collection("items").onSnapshot(snap => {
