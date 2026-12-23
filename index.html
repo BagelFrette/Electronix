@@ -1,4 +1,13 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Électronix">
+<meta name="theme-color" content="#F1F3F6">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Électronix</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -190,6 +199,7 @@ form.edit textarea { min-height: 76px; resize: vertical; }
 .toast { position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.2); }
 .notice { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--fg); font-size: 14px; }
 
+@supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px !important; } } /* sous 16px, l'iPhone zoome dès qu'on touche un champ */
 @media (max-width: 360px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero .big { font-size: 36px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -202,6 +212,7 @@ form.edit textarea { min-height: 76px; resize: vertical; }
   try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") choix = t; } catch {}
   const nuit = () => root.dataset.theme ? root.dataset.theme === "dark" : sys.matches;
   const bouton = () => {
+    document.querySelector("meta[name=theme-color]")?.setAttribute("content", nuit() ? "#0E1319" : "#F1F3F6");
     const b = document.getElementById("theme"); if (!b) return;
     const t = nuit() ? "Passer en mode jour" : "Passer en mode nuit";
     b.setAttribute("aria-label", t); b.title = t;
@@ -628,7 +639,7 @@ function renderSheet() {
       ${downloads ? "" : `<p class="sub" style="margin:0">L'export n'est pas disponible dans cette vue.</p>`}
       <div class="def"><span class="k">Importer</span><p>Choisis un fichier Excel (ton ancien format ou un export de l'app). Les lignes reconnues sont mises à jour, les nouvelles sont ajoutées. Rien n'est supprimé.</p></div>
       <button class="btn" type="button" data-act="import" ${S.canWrite && db ? "" : "disabled"}>${icon("up")}Choisir un fichier Excel</button>
-      ${local ? `<p class="sub" style="margin:0">Ton inventaire est enregistré dans ce navigateur seulement. Exporte-le de temps en temps pour en garder une copie.</p>` : ""}
+      ${local ? `<p class="sub" style="margin:0">Ton inventaire est enregistré sur cet appareil seulement. Exporte-le de temps en temps pour en garder une copie.</p>` : ""}
       ${sh.msg ? `<div class="notice">${esc(sh.msg)}</div>` : ""}`;
   } else if (sh.mode === "import") {
     const p = sh.plan;
@@ -712,7 +723,7 @@ function loadXlsx() {
   if (window.XLSX) return Promise.resolve();
   return xlsxReady ||= new Promise((res, rej) => {
     const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.src = local ? "lib/xlsx.full.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
     s.onload = () => res(); s.onerror = () => { xlsxReady = null; rej(new Error("load")); };
     document.head.appendChild(s);
   });
@@ -858,7 +869,7 @@ document.addEventListener("click", ev => {
     case "del-no": S.sheet.confirmDel = false; renderSheet(); break;
     case "del-yes": { const did = S.sheet.id; enqueue(did, () => db.doc("items/" + did).delete()).then(() => toast("Composant supprimé")); closeSheet(); break; }
     case "theme": window.basculerTheme(); break;
-    case "menu": openSheet({ mode: "menu" }); break;
+    case "menu": openSheet({ mode: "menu" }); if (local) loadXlsx().catch(() => {}); break;  // prêt avant « Exporter » : iOS exige un partage juste après le toucher
     case "export": doExport(); break;
     case "import": document.getElementById("file").click(); break;
     case "import-go": runImport(); break;
@@ -910,8 +921,14 @@ function localDb() {
 }
 const localDownloads = {
   save: async ({ filename, data }) => {
+    const file = new File([data], filename, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    // Sur téléphone et tablette : feuille de partage (« Enregistrer dans Fichiers »), car une app installée sur iPhone télécharge mal.
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try { return await navigator.share({ files: [file] }); }
+      catch (e) { if (e.name === "AbortError") throw Object.assign(new Error("Annulé"), { code: "declined" }); }
+    }
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.href = URL.createObjectURL(file);
     a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   },

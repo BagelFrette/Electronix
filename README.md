@@ -6,17 +6,17 @@ Ce dépôt contient seulement le code. Il n'y a ni inventaire ni quantités ici 
 
 ## Utilisation
 
-1. Ouvre `index.html` dans un navigateur.
+1. Ouvre https://bagelfrette.github.io/Electronix/ (GitHub Pages, branche `main`). Sur iPhone : dans Safari, Partager, puis « Sur l'écran d'accueil ». Ouvre ensuite l'app par son icône avant d'importer, car elle ne partage pas ses données avec Safari.
 2. Touche « Importer un Excel » et choisis ton fichier. Il faut au moins une colonne « Composant » ; les colonnes « Quantité », « Référence », « Famille », « Kit », « Seuil », etc. sont reconnues si elles existent.
 3. Modifie ton inventaire dans l'app. Chaque changement est enregistré.
 4. Le menu ⋯ permet d'exporter un Excel à jour, ou d'en importer un autre. L'import ajoute les nouvelles lignes et met à jour celles que l'app reconnaît, y compris les quantités. Il ne supprime rien.
 
 ## Où sont les données
 
-- **Ouverte depuis ce code**, l'app garde l'inventaire dans le navigateur utilisé. Il ne se synchronise pas entre appareils, et effacer les données du navigateur l'efface aussi : exporte un Excel de temps en temps.
+- **Ouverte depuis ce code**, l'app garde l'inventaire sur l'appareil, dans le navigateur ou l'app installée. Il ne se synchronise pas entre appareils, et effacer les données du navigateur l'efface aussi : exporte un Excel de temps en temps.
 - **Dans l'artifact claude.ai**, l'inventaire est dans la base de l'artifact, pas dans ce dépôt.
 
-Le module Excel et les polices se chargent depuis Internet.
+Le module Excel est dans `lib/` (SheetJS 0.18.5, licence Apache 2.0). Les polices se chargent depuis Google Fonts.
 
 ## Code
 
