@@ -157,6 +157,21 @@ h1.view { font: 700 26px/1.1 var(--display); margin: 4px 0 0; text-wrap: balance
 .dots { display: flex; gap: 4px; flex-wrap: wrap; }
 .dots i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 
+/* Nouveau kit : la recherche et les boutons restent visibles pendant qu'on fait défiler les pièces */
+.sheet.kit { height: 92%; padding-bottom: 0; }
+.pick-top { position: sticky; top: 0; z-index: 2; background: var(--surface); display: grid; gap: 10px; padding-block: 8px; }
+.pick-top .search { margin: 0; }
+.pick-top .search input { padding: 0 12px 0 40px; background: var(--bg); }
+.pick-top .seg { justify-self: start; }
+form.edit label.pick { display: grid; grid-template-columns: 24px 40px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; min-height: 58px; border: 1px solid var(--line); border-radius: var(--r); font-size: 15px; font-weight: 400; color: var(--fg); cursor: pointer; }
+form.edit label.pick:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+form.edit .pick input { width: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--accent); }
+.pick .ic { width: 40px; height: 40px; }
+.pick .ic svg { width: 28px; height: 28px; }
+.pick .nm { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.pick .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.pick-foot { position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-top: 1px solid var(--line); display: grid; gap: 10px; padding-block: 12px calc(14px + env(safe-area-inset-bottom, 0px)); }
+
 /* Barre d'onglets */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
@@ -518,10 +533,11 @@ function vKits() {
   const st = statusBlock(); if (st) return st;
   const m = kitsMap();
   return `<div><h1 class="view">Kits & projets</h1><p class="sub">Les pièces regroupées par kit ou par projet</p></div>
+  ${S.canWrite && S.items.size ? `<div class="toolbar"><button class="btn primary" type="button" data-act="new-kit">${icon("plus")}Nouveau kit</button></div>` : ""}
   ${m.size ? `<div class="list">${[...m].map(([k, l]) => `<a class="kit-card" href="#k-${slug(k)}">
     <span class="t">${esc(k)}</span><span class="sub" style="margin:0">${l.length} réf. · ${fmt(l.reduce((s, i) => s + qtyOf(i), 0))} pièces</span>
     <span class="dots">${l.map(i => `<i style="--c:${cvar(famOf(i).id)}"></i>`).join("")}</span></a>`).join("")}</div>`
-    : `<div class="panel empty">Aucun kit. Indique un kit ou un projet sur une fiche pour regrouper ses pièces ici.</div>`}`;
+    : `<div class="panel empty">Aucun kit pour l'instant. Donne un nom à un kit ou à un projet, puis coche ses pièces.</div>`}`;
 }
 function vKit(s) {
   const st = statusBlock(); if (st) return st;
@@ -551,13 +567,16 @@ function loose(term) {
   });
   return new RegExp(re);
 }
-function vSearch() {
-  const st = statusBlock(); if (st) return st;
-  const terms = norm(S.search).replace(/×/g, "x").split(/\s+/).filter(Boolean).map(t => ({ t, re: loose(t) }));
-  const l = sorted(all().filter(it => {
+function matcher(text) {
+  const terms = norm(text).replace(/×/g, "x").split(/\s+/).filter(Boolean).map(t => ({ t, re: loose(t) }));
+  return it => {
     const hay = norm([it.nom, it.ref, it.valeur, it.caract, it.notes, it.kit, it.emplacement, famOf(it).label, it.categorie].join(" ")).replace(/×/g, "x");
     return terms.every(({ t, re }) => hay.includes(t) || (re && re.test(hay)));
-  }));
+  };
+}
+function vSearch() {
+  const st = statusBlock(); if (st) return st;
+  const l = sorted(all().filter(matcher(S.search)));
   return `<div><h1 class="view">Recherche</h1><p class="sub">${l.length} résultat${l.length > 1 ? "s" : ""} pour « ${esc(S.search)} »</p></div>
   ${l.length ? `<div class="list">${l.map(card).join("")}</div>` : `<div class="panel empty">Aucun composant ne correspond. Essaie une référence (ex. HC-SR04) ou un mot du nom.</div>`}`;
 }
@@ -636,6 +655,22 @@ function renderSheet() {
           <div class="row"><button class="btn danger solid" type="button" data-act="del-yes">Oui, supprimer</button><button class="btn" type="button" data-act="del-no">Garder</button></div></div>`
           : `<button class="btn danger" type="button" data-act="del">Supprimer ce composant</button>`) : ""}
       </form>`;
+  } else if (sh.mode === "kit") {
+    inner = `
+      <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">Nouveau kit</h3>
+        <button class="icon-btn" type="button" data-act="close" aria-label="Fermer">${icon("close")}</button></div>
+      <form class="edit" id="kit-form" novalidate>
+        <label>Nom du kit ou du projet<input id="k-nom" autocomplete="off" placeholder="ex. Station météo"></label>
+        <div class="pick-top">
+          <div class="search">${icon("search")}<input id="k-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une pièce à cocher…" aria-label="Chercher une pièce à cocher"></div>
+          <div class="seg" role="group" aria-label="Pièces affichées">${[["all", "Toutes"], ["free", "Sans kit"], ["picked", "Cochées"]].map(([k, l]) => `<button type="button" data-act="kit-show" data-v="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
+        </div>
+        <div class="list">${sorted(all()).map(it => `<label class="pick" data-id="${esc(it.id)}"><input type="checkbox" value="${esc(it.id)}">${itemIcon(it)}
+          <span style="min-width:0"><span class="nm">${esc(it.nom)}</span><span class="meta">${[it.ref, it.valeur].filter(Boolean).map(t => `<span class="mono">${esc(t)}</span>`).join("")}${it.kit ? `<span class="chip kit">${esc(it.kit)}</span>` : ""}</span></span></label>`).join("")}
+          <div class="empty" id="k-none" hidden></div></div>
+        <div class="pick-foot"><div class="notice" id="k-note" role="status" hidden></div>
+          <div class="row"><button class="btn primary" type="submit" id="k-go"></button><button class="btn" type="button" data-act="close" id="k-cancel">Annuler</button></div></div>
+      </form>`;
   } else if (sh.mode === "menu") {
     inner = `
       <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">Fichier Excel</h3>
@@ -664,8 +699,87 @@ function renderSheet() {
         `<button class="btn primary" type="button" data-act="import-go" ${sh.busy || !(p.adds.length + p.updates.length) ? "disabled" : ""}>Importer</button><button class="btn" type="button" data-act="close" ${sh.busy ? "disabled" : ""}>Annuler</button>`}</div>`;
   }
   sheetRoot.innerHTML = `<div class="scrim" data-act="close-scrim"></div>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div><div class="wrap">${inner}</div></div>`;
+    <div class="sheet${sh.mode === "kit" ? " kit" : ""}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div><div class="wrap">${inner}</div></div>`;
   if (sh.mode === "edit") document.getElementById("edit-form").addEventListener("submit", onSave);
+  if (sh.mode === "kit") bindKitForm();
+}
+
+/* ---------- Nouveau kit ---------- */
+const plural = (n, s = "s") => n > 1 ? s : "";
+// Deux noms qui donnent la même adresse (#k-…) sont le même kit : on garde alors le nom déjà utilisé.
+function kitPlan() {
+  const typed = document.getElementById("k-nom").value.trim().replace(/\s+/g, " ");
+  const existing = typed && [...kitsMap().keys()].find(k => slug(k) === slug(typed));
+  const name = existing || typed;
+  const picked = [...S.sheet.picks].map(id => S.items.get(id)).filter(Boolean);
+  const todo = picked.filter(it => it.kit !== name), moved = todo.filter(it => it.kit);
+  const emptied = [...kitsMap()].filter(([k, l]) => k !== name && l.every(it => S.sheet.picks.has(it.id))).map(([k]) => k);
+  return { name, existing: !!existing, picked, todo, moved, emptied };
+}
+function refreshKit() {
+  const sh = S.sheet, p = kitPlan(), n = p.picked.length, note = document.getElementById("k-note"), go = document.getElementById("k-go");
+  const msg = [];
+  if (sh.error) msg.push(sh.error);
+  if (p.existing) msg.push(`Le kit « ${p.name} » existe déjà : les pièces cochées s'y ajouteront.`);
+  if (p.moved.length) {
+    const from = [...new Set(p.moved.map(it => it.kit))].map(k => `« ${k} »`).join(", ");
+    msg.push(`Une pièce n'a qu'un seul kit : ${p.moved.length} pièce${plural(p.moved.length)} quitter${p.moved.length > 1 ? "ont" : "a"} ${from}.`);
+  }
+  if (p.emptied.length) { const m = p.emptied.length > 1; msg.push(`${p.emptied.map(k => `« ${k} »`).join(", ")} n'${m ? "auront" : "aura"} plus de pièce et ${m ? "disparaîtront" : "disparaîtra"} de la liste.`); }
+  note.textContent = msg.join(" "); note.hidden = !msg.length;
+  go.textContent = sh.busy ? "Enregistrement…" : (p.existing ? "Ajouter au kit" : "Créer le kit") + (n ? ` (${n} pièce${plural(n)})` : "");
+  go.disabled = !!sh.busy;
+}
+function filterKit() {
+  const sh = S.sheet, ok = matcher(document.getElementById("k-q").value);
+  let shown = 0;
+  document.querySelectorAll("#kit-form .pick").forEach(el => {
+    const it = S.items.get(el.dataset.id);
+    el.hidden = !(it && ok(it) && (sh.show === "free" ? !it.kit : sh.show === "picked" ? sh.picks.has(it.id) : true));
+    if (!el.hidden) shown++;
+  });
+  document.querySelectorAll("[data-act=kit-show]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === sh.show));
+  const none = document.getElementById("k-none");
+  none.hidden = shown > 0;
+  none.textContent = sh.show === "picked" && !sh.picks.size ? "Aucune pièce cochée pour l'instant." : "Aucune pièce ne correspond.";
+}
+function bindKitForm() {
+  const form = document.getElementById("kit-form"), q = document.getElementById("k-q");
+  form.addEventListener("submit", onSaveKit);
+  document.getElementById("k-nom").addEventListener("input", () => { S.sheet.error = ""; refreshKit(); });
+  q.addEventListener("input", filterKit);
+  q.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); q.blur(); } });  // Entrée cherche, sans enregistrer
+  form.addEventListener("change", ev => {
+    if (ev.target.type !== "checkbox") return;
+    S.sheet.picks[ev.target.checked ? "add" : "delete"](ev.target.value);
+    S.sheet.error = ""; refreshKit();
+  });
+  refreshKit();
+}
+async function onSaveKit(ev) {
+  ev.preventDefault();
+  const sh = S.sheet, p = kitPlan();
+  if (sh.busy || !db || !S.canWrite) return;
+  if (!p.name) { sh.error = "Donne un nom au kit."; refreshKit(); document.getElementById("k-nom").focus(); return; }
+  if (!p.picked.length) { sh.error = "Coche au moins une pièce."; refreshKit(); return; }
+  if (!p.todo.length) { sh.error = "Ces pièces sont déjà toutes dans ce kit."; refreshKit(); return; }
+  sh.busy = true; sh.error = ""; refreshKit();
+  document.querySelectorAll("#kit-form input, #k-cancel, .sheet [data-act=close]").forEach(el => { el.disabled = true; });
+  const { fail, error } = await writeAll(p.todo.map(it => async () => {
+    await chains.get(it.id);  // après une quantité encore en cours d'enregistrement
+    return db.doc("items/" + it.id).update({ kit: p.name });
+  }));
+  sh.busy = false;
+  if (fail) {
+    writeFailed(error);
+    if (S.sheet !== sh) return;
+    document.querySelectorAll("#kit-form input, #k-cancel, .sheet [data-act=close]").forEach(el => { el.disabled = false; });
+    sh.error = `${fail} pièce${plural(fail)} sur ${p.todo.length} n'${fail > 1 ? "ont" : "a"} pas été enregistrée${plural(fail)}. Touche encore le bouton pour réessayer.`;
+    refreshKit(); return;
+  }
+  if (S.sheet === sh) { closeSheet(); location.hash = "k-" + slug(p.name); }
+  const n = p.todo.length;
+  toast(p.existing ? `${n} pièce${plural(n)} ajoutée${plural(n)} à « ${p.name} »` : `Kit « ${p.name} » créé avec ${n} pièce${plural(n)}`);
 }
 
 /* ---------- Écritures ---------- */
@@ -697,6 +811,26 @@ function bumpQty(id, d) {
       if (S.pending.get(id) === val) { S.pending.delete(id); render(); }
     });
   }, 600));
+}
+// Plusieurs écritures, trois à la fois, avec un nouvel essai si la base est occupée
+async function writeAll(jobs, tick = () => {}) {
+  const queue = [...jobs];
+  let fail = 0, error = null;
+  const worker = async () => {
+    while (queue.length) {
+      const run = queue.shift();
+      try { await run(); }
+      catch (e) {
+        if (e && (e.code === "resource_exhausted" || e.code === "unavailable")) {
+          await new Promise(r => setTimeout(r, 1500 + Math.random() * 1000));
+          try { await run(); } catch (e2) { fail++; error = e2; }
+        } else { fail++; error = e; if (e && e.code === "invalid_argument") { S.canWrite = false; fail += queue.length; queue.length = 0; } }
+      }
+      tick();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  return { fail, error };
 }
 function patch(id, data) { if (!db || !S.canWrite) return; return enqueue(id, () => db.doc("items/" + id).update(data)); }
 
@@ -843,26 +977,14 @@ async function readImport(file) {
   return plan;
 }
 async function runImport() {
-  const sh = S.sheet, p = sh.plan, jobs = [...p.updates.map(u => ["u", u]), ...p.adds.map(a => ["a", a])];
+  const sh = S.sheet, p = sh.plan, total = p.adds.length + p.updates.length;
   sh.busy = true; sh.done = 0; renderSheet();
-  let fail = 0;
-  const worker = async () => {
-    while (jobs.length) {
-      const [t, j] = jobs.shift();
-      const run = () => t === "u" ? db.doc("items/" + j.id).update(j.data) : db.doc("items/" + j.id).set(j.data);
-      try { await run(); }
-      catch (e) {
-        if (e && (e.code === "resource_exhausted" || e.code === "unavailable")) {
-          await new Promise(r => setTimeout(r, 1500 + Math.random() * 1000));
-          try { await run(); } catch { fail++; }
-        } else { fail++; if (e && e.code === "invalid_argument") { S.canWrite = false; jobs.length = 0; } }
-      }
-      sh.done++; if (S.sheet === sh) renderSheet();
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]);
+  const { fail } = await writeAll([
+    ...p.updates.map(u => () => db.doc("items/" + u.id).update(u.data)),
+    ...p.adds.map(a => () => db.doc("items/" + a.id).set(a.data)),
+  ], () => { sh.done++; if (S.sheet === sh) renderSheet(); });
   sh.busy = false;
-  sh.result = fail ? `${sh.done - fail} lignes importées, ${fail} en échec. Relance l'import pour réessayer les lignes manquantes.` : `Import terminé : ${p.adds.length} ajoutés, ${p.updates.length} mis à jour.`;
+  sh.result = fail ? `${total - fail} lignes importées, ${fail} en échec. Relance l'import pour réessayer les lignes manquantes.` : `Import terminé : ${p.adds.length} ajoutés, ${p.updates.length} mis à jour.`;
   if (S.sheet === sh) renderSheet();
 }
 
@@ -875,7 +997,7 @@ document.addEventListener("click", ev => {
     case "dec": bumpQty(id, -1); break;
     case "open": openSheet({ mode: "view", id }); break;
     case "close": closeSheet(); break;
-    case "close-scrim": if (!(S.sheet && S.sheet.busy)) closeSheet(); break;
+    case "close-scrim": if (!(S.sheet && (S.sheet.busy || S.sheet.picks?.size))) closeSheet(); break;  // un toucher à côté ne perd pas les pièces cochées
     case "back": S.sheet = { mode: "view", id: S.sheet.id }; renderSheet(); break;
     case "chart": S.chart = el.dataset.v; render(); break;
     case "sort": S.sort = el.dataset.v; try { localStorage.setItem("tri", S.sort); } catch {} render(); break;
@@ -888,6 +1010,8 @@ document.addEventListener("click", ev => {
     }
     case "edit": S.sheet = { mode: "edit", id }; renderSheet(); break;
     case "add": openSheet({ mode: "edit", id: null, fam: el.dataset.fam || "cerveaux" }); break;
+    case "new-kit": openSheet({ mode: "kit", picks: new Set(), show: "all" }); break;
+    case "kit-show": S.sheet.show = el.dataset.v; filterKit(); break;
     case "del": S.sheet.confirmDel = true; renderSheet(); break;
     case "del-no": S.sheet.confirmDel = false; renderSheet(); break;
     case "del-yes": { const did = S.sheet.id; enqueue(did, () => db.doc("items/" + did).delete()).then(() => toast("Composant supprimé")); closeSheet(); break; }
