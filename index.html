@@ -20,7 +20,7 @@
   --accent: #A24F1E; --accent-ink: #FFFFFF;
   --warn: #915700; --crit: #C02E2E; --ok: #2E8B57;
   --crit-plein: #C02E2E; /* fond du bouton de suppression, le même de jour et de nuit : le blanc y reste lisible */
-  --f-cerveaux: #6E52E8; --f-capteurs: #0D8F8F; --f-lumiere: #C98A00; --f-boutons: #D9483A; --f-comm: #2C6FD6;
+  --f-cerveaux: #6E52E8; --f-capteurs: #0D8F8F; --f-lumiere: #C98A00; --f-ecrans: #6B8712; --f-boutons: #D9483A; --f-comm: #2C6FD6;
   --f-base: #8A5A32; --f-connect: #2F8A4F; --f-son: #C43C7A; --f-atelier: #5E6C80;
   --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
   --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
@@ -31,12 +31,12 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0E1319; --surface: #161D25; --surface-2: #202A35; --fg: #E6EBF1; --muted: #98A4B4; --line: #2A3542;
   --accent: #E58A4E; --accent-ink: #1A0E05; --warn: #F0A63A; --crit: #FF6B6B; --ok: #56C487;
-  --f-cerveaux: #9C87FF; --f-capteurs: #3CC6C6; --f-lumiere: #F2BE3A; --f-boutons: #FF7A6B; --f-comm: #6AA5FF;
+  --f-cerveaux: #9C87FF; --f-capteurs: #3CC6C6; --f-lumiere: #F2BE3A; --f-ecrans: #B5D64C; --f-boutons: #FF7A6B; --f-comm: #6AA5FF;
   --f-base: #C9946A; --f-connect: #5CC47E; --f-son: #F0729F; --f-atelier: #95A3B8; --px-bg: #FFF9E5; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0E1319; --surface: #161D25; --surface-2: #202A35; --fg: #E6EBF1; --muted: #98A4B4; --line: #2A3542;
   --accent: #E58A4E; --accent-ink: #1A0E05; --warn: #F0A63A; --crit: #FF6B6B; --ok: #56C487;
-  --f-cerveaux: #9C87FF; --f-capteurs: #3CC6C6; --f-lumiere: #F2BE3A; --f-boutons: #FF7A6B; --f-comm: #6AA5FF;
+  --f-cerveaux: #9C87FF; --f-capteurs: #3CC6C6; --f-lumiere: #F2BE3A; --f-ecrans: #B5D64C; --f-boutons: #FF7A6B; --f-comm: #6AA5FF;
   --f-base: #C9946A; --f-connect: #5CC47E; --f-son: #F0729F; --f-atelier: #95A3B8; --px-bg: #FFF9E5; color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -285,7 +285,8 @@ form.edit textarea { min-height: 76px; resize: vertical; }
 const FAMS = [
   { id: "cerveaux", label: "Cerveaux", long: "Microcontrôleurs, cartes et circuits intégrés" },
   { id: "capteurs", label: "Capteurs", long: "Mesurer et détecter le monde physique" },
-  { id: "lumiere",  label: "Lumière & affichage", long: "LED, écrans, matrices et afficheurs" },
+  { id: "lumiere",  label: "Lumière & LED", long: "LED, bandes, filaments et lasers" },
+  { id: "ecrans",   label: "Écrans", long: "Écrans, matrices LED et afficheurs" },
   { id: "boutons",  label: "Boutons & contrôles", long: "Boutons, joysticks et claviers" },
   { id: "comm",     label: "Communication sans fil", long: "Radio 433 MHz, RFID et NFC" },
   { id: "base",     label: "Composants de base", long: "Résistances, condensateurs, diodes, transistors" },
@@ -342,6 +343,7 @@ const GRIDS = {
   cerveaux: ["..#.#..#.#..", "..#.#..#.#..", ".##########.", "##oooooooo##", ".#o######o#.", "##o#wwww#o##", "##o#wwww#o##", ".#o######o#.", "##oooooooo##", ".##########.", "..#.#..#.#..", "..#.#..#.#.."],
   capteurs: ["############", "#oooooooooo#", "#o###oo###o#", "##www##www##", "##w#w##w#w##", "##www##www##", "#o###oo###o#", "#oooooooooo#", "############", "...#.##.#...", "...#.##.#..."],
   lumiere: ["....####....", "...#oooo#...", "..#owwooo#..", "..#owoooo#..", "..#oooooo#..", "..#oooooo#..", "..#oooooo#..", ".##########.", ".#oooooooo#.", ".##########.", "....#..#....", "....#..#...."],
+  ecrans: ["############", "#oooooooooo#", "#o########o#", "#o#w##ww##o#", "#o#ww####wo#", "#o#w#www##o#", "#o########o#", "#oooooooooo#", "############", "....#oo#....", "...#oooo#...", "..########.."],
   boutons: [".....##.....", "....#oo#....", "...#owoo#...", "...#oooo#...", "....#oo#....", ".....##.....", ".....##.....", ".####ww####.", "#wwwwwwwwww#", "#wwwwwwwoow#", "#wwwwwwwwww#", "############"],
   comm: ["#..........#", "#.#......#.#", "#.#.####.#.#", "#.#.#oo#.#.#", "#.#.####.#.#", "#.#..##..#.#", "#....##....#", ".....##.....", "....#ww#....", "....#oo#....", "...#wwww#...", "...######..."],
   base: [".##########.", ".#o#ww#o#o#.", "##o#ww#o#o##", "##o#ww#o#o##", ".#o#ww#o#o#.", ".##########."],
@@ -750,12 +752,15 @@ async function doExport() {
 const NAME_RULES = [["son", ["buzzer", "servomoteur", "moteur"]], ["boutons", ["bouton poussoir"]],
   ["base", ["resistance", "diode de", "diode axiale", "diode 1n", "transistor", "condensateur", "potentiometre"]], ["cerveaux", ["module horloge", "rtc"]]];
 const CAT_RULES = [["microcontroleurs", "cerveaux"], ["circuits imprimes", "connect"], ["circuit", "cerveaux"], ["optoelectronique", "cerveaux"], ["capteur", "capteurs"],
-  ["led", "lumiere"], ["affichage", "lumiere"], ["eclairage", "lumiere"], ["bouton", "boutons"], ["entree", "boutons"], ["switch", "boutons"],
+  ["led", "lumiere"], ["affichage", "ecrans"], ["eclairage", "lumiere"], ["bouton", "boutons"], ["entree", "boutons"], ["switch", "boutons"],
   ["communication", "comm"], ["passif", "base"], ["transistor", "base"], ["diode", "base"], ["composants electroniques", "base"],
   ["connectique", "connect"], ["prototypage", "connect"], ["alimentation", "son"], ["moteur", "son"], ["audio", "son"],
   ["outillage", "atelier"], ["montage", "atelier"], ["divers", "atelier"]];
+// Un écran se reconnaît au début de son nom (« PCB pour afficheur » n'en est pas un) ou à sa catégorie « Affichage ».
+const isScreen = (cat, name) => /^(module |mini )?(ecran|afficheur|matrice (de )?led|oled|lcd|tft)/.test(norm(name)) || /^(affichage|ecran)/.test(norm(cat));
 function guessFamily(cat, name) {
   const n = norm(name);
+  if (isScreen(cat, name)) return "ecrans";
   for (const [f, keys] of NAME_RULES) if (keys.some(k => new RegExp("\\b" + k).test(n))) return f;
   const c = norm(cat);
   for (const [k, f] of CAT_RULES) if (c.includes(k)) return f;
@@ -785,7 +790,9 @@ async function readImport(file) {
     const d = { nom, ref: get(r, "ref") ?? "", caract: get(r, "caract") ?? "", notes: get(r, "notes") ?? "" };
     if (ix.qty >= 0) d.qty = Math.max(0, Math.round(parseFloat(String(get(r, "qty")).replace(",", "."))) || 0);
     if (ix.cat >= 0) d.categorie = get(r, "cat");
-    d.famille = (ix.fam >= 0 && famFromLabel(get(r, "fam"))) || guessFamily(d.categorie || "", nom);
+    const fam = ix.fam >= 0 ? get(r, "fam") : "";
+    // Excel exporté avant la famille « Écrans » : les écrans y étaient rangés sous « Lumière & affichage »
+    d.famille = norm(fam) === "lumiere & affichage" ? (isScreen(d.categorie, nom) ? "ecrans" : "lumiere") : famFromLabel(fam) || guessFamily(d.categorie || "", nom);
     let etat = get(r, "etat") ?? "", kit = get(r, "kit");
     if (kit === undefined) {  // ancien format : le kit était rangé dans « État »
       kit = "";
@@ -906,6 +913,13 @@ function localDb() {
     catch (e) { throw Object.assign(new Error("Stockage plein"), { code: "quota_exceeded" }); }
     emit();
   };
+  // Une seule fois : les écrans enregistrés avant la famille « Écrans » quittent « Lumière »
+  try {
+    if (!localStorage.getItem("electronix-ecrans")) {
+      change(o => { for (const it of Object.values(o)) if (it.famille === "lumiere" && isScreen(it.categorie, it.nom)) it.famille = "ecrans"; });
+      localStorage.setItem("electronix-ecrans", "1");
+    }
+  } catch {}
   window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) emit(); });  // autre onglet ouvert
   return {
     doc: path => {
