@@ -327,7 +327,7 @@ const all = () => [...S.items.values()];
 const BANDS = ["#1b1b1b", "#7a4a22", "#d12d2d", "#ee7a1a", "#f2c81f", "#2f9e44", "#2f6fe0", "#8a4fd6", "#8f8f8f", "#f5f5f5"];
 function resistorValue(it) {
   if (!/^resistance/.test(norm(it.nom))) return null;
-  const m = String(it.ref + " " + it.nom).match(/(\d+(?:[.,]\d+)?)\s*([kKM]?)\s*Ω/);
+  const m = [it.valeur, it.ref, it.nom].join(" ").match(/(\d+(?:[.,]\d+)?)\s*([kKM]?)\s*Ω/);
   if (!m) return null;
   let v = parseFloat(m[1].replace(",", ".")) * ({ k: 1e3, K: 1e3, M: 1e6 }[m[2]] || 1);
   if (!(v >= 1)) return null;
@@ -400,13 +400,13 @@ function stepper(it, big = false) {
 }
 
 function card(it) {
-  const lv = level(it);
+  const lv = level(it), v = it.valeur && !norm(it.nom + " " + it.ref).includes(norm(it.valeur)) ? it.valeur : "";  // déjà dans le nom : on ne la répète pas
   const tag = lv === "crit" ? `<span class="chip crit">Épuisé</span>` : lv === "warn" ? `<span class="chip warn">Stock bas</span>` : "";
   return `<div class="card">
     ${itemIcon(it)}
     <button type="button" class="body" data-act="open" data-id="${esc(it.id)}">
       <span class="nm">${esc(it.nom)}${it.fav ? ` ${icon("star", "star")}` : ""}</span>
-      <span class="meta">${it.ref ? `<span class="mono">${esc(it.ref)}</span>` : it.caract ? `<span class="car">${esc(it.caract)}</span>` : ""}${it.kit ? `<span class="chip kit">${esc(it.kit)}</span>` : ""}${tag}</span>
+      <span class="meta">${it.ref || v ? [it.ref, v].filter(Boolean).map(t => `<span class="mono">${esc(t)}</span>`).join("") : it.caract ? `<span class="car">${esc(it.caract)}</span>` : ""}${it.kit ? `<span class="chip kit">${esc(it.kit)}</span>` : ""}${tag}</span>
     </button>
     ${stepper(it)}
   </div>`;
@@ -415,7 +415,7 @@ function card(it) {
 function sorted(list) {
   const by = S.sort;
   return [...list].sort((a, b) =>
-    by === "nom" ? a.nom.localeCompare(b.nom, "fr") :
+    by === "nom" ? a.nom.localeCompare(b.nom, "fr") || (a.valeur || "").localeCompare(b.valeur || "", "fr", { numeric: true }) :
     by === "qty" ? qtyOf(b) - qtyOf(a) || a.nom.localeCompare(b.nom, "fr") :
     (a.ordre ?? 1e9) - (b.ordre ?? 1e9));
 }
@@ -555,7 +555,7 @@ function vSearch() {
   const st = statusBlock(); if (st) return st;
   const terms = norm(S.search).replace(/×/g, "x").split(/\s+/).filter(Boolean).map(t => ({ t, re: loose(t) }));
   const l = sorted(all().filter(it => {
-    const hay = norm([it.nom, it.ref, it.caract, it.notes, it.kit, famOf(it).label, it.categorie].join(" ")).replace(/×/g, "x");
+    const hay = norm([it.nom, it.ref, it.valeur, it.caract, it.notes, it.kit, it.emplacement, famOf(it).label, it.categorie].join(" ")).replace(/×/g, "x");
     return terms.every(({ t, re }) => hay.includes(t) || (re && re.test(hay)));
   }));
   return `<div><h1 class="view">Recherche</h1><p class="sub">${l.length} résultat${l.length > 1 ? "s" : ""} pour « ${esc(S.search)} »</p></div>
@@ -601,7 +601,9 @@ function renderSheet() {
         <div class="lbl">${lv === "crit" ? "Épuisé" : lv === "warn" ? "Stock bas" : "en stock"}</div></div>${stepper(it, true)}</div>
       ${it.caract ? `<div class="def"><span class="k">Ce que c'est</span><p>${esc(it.caract)}</p></div>` : ""}
       ${it.notes ? `<div class="def"><span class="k">À quoi ça sert</span><p>${esc(it.notes)}</p></div>` : ""}
-      ${(it.kit || it.etat || it.categorie) ? `<dl class="kv">
+      ${(it.valeur || it.emplacement || it.kit || it.etat || it.categorie) ? `<dl class="kv">
+        ${it.valeur ? `<dt>Valeur / format</dt><dd class="mono">${esc(it.valeur)}</dd>` : ""}
+        ${it.emplacement ? `<dt>Emplacement</dt><dd>${esc(it.emplacement)}</dd>` : ""}
         ${it.kit ? `<dt>Kit / projet</dt><dd><a href="#k-${slug(it.kit)}" data-act="close">${esc(it.kit)}</a></dd>` : ""}
         ${it.etat ? `<dt>État</dt><dd>${esc(it.etat)}</dd>` : ""}
         ${it.categorie ? `<dt>Catégorie Excel</dt><dd>${esc(it.categorie)}</dd>` : ""}</dl>` : ""}
@@ -611,16 +613,18 @@ function renderSheet() {
         <button class="btn" type="button" data-act="fav" data-id="${esc(it.id)}" aria-pressed="${!!it.fav}">${icon(it.fav ? "star" : "star-o", it.fav ? "star" : "")}${it.fav ? "Favori" : "Ajouter aux favoris"}</button>
         <button class="btn" type="button" data-act="edit" data-id="${esc(it.id)}">${icon("edit")}Modifier</button></div>` : ""}`;
   } else if (sh.mode === "edit") {
-    const it = sh.id ? S.items.get(sh.id) : { nom: "", ref: "", qty: 1, famille: sh.fam || "cerveaux", caract: "", notes: "", etat: "", kit: "", seuil: null };
+    const it = sh.id ? S.items.get(sh.id) : { nom: "", ref: "", valeur: "", emplacement: "", qty: 1, famille: sh.fam || "cerveaux", caract: "", notes: "", etat: "", kit: "", seuil: null };
     if (!it) { closeSheet(); return; }
-    const kits = [...kitsMap().keys()];
+    const kits = [...kitsMap().keys()], places = [...new Set(all().map(i => i.emplacement).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
     inner = `
       <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">${sh.id ? "Modifier le composant" : "Nouveau composant"}</h3>
         <button class="icon-btn" type="button" data-act="close" aria-label="Fermer">${icon("close")}</button></div>
       <form class="edit" id="edit-form">
         <label>Nom<input id="e-nom" name="nom" required value="${esc(it.nom)}"></label>
         <div class="two"><label>Référence / modèle<input id="e-ref" name="ref" value="${esc(it.ref)}"></label>
-          <label>Famille<select id="e-fam" name="famille">${FAMS.map(f => `<option value="${f.id}" ${famOf(it).id === f.id ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label></div>
+          <label>Valeur / format<input id="e-valeur" name="valeur" placeholder="ex. 10 kΩ" value="${esc(it.valeur)}"></label></div>
+        <div class="two"><label>Famille<select id="e-fam" name="famille">${FAMS.map(f => `<option value="${f.id}" ${famOf(it).id === f.id ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>
+          <label>Emplacement<input id="e-emplacement" name="emplacement" list="place-list" placeholder="ex. Tiroir 3" value="${esc(it.emplacement)}"><datalist id="place-list">${places.map(p => `<option value="${esc(p)}">`).join("")}</datalist></label></div>
         <div class="two"><label>Quantité<input id="e-qty" name="qty" type="number" min="0" inputmode="numeric" value="${qtyOf(it.id ? it : { id: "", qty: it.qty })}"></label>
           <label>Seuil stock bas<input id="e-seuil" name="seuil" type="number" min="0" inputmode="numeric" placeholder="Aucun" value="${it.seuil ?? ""}"></label></div>
         <label>Ce que c'est (caractéristiques)<textarea id="e-caract" name="caract">${esc(it.caract)}</textarea></label>
@@ -636,10 +640,10 @@ function renderSheet() {
     inner = `
       <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">Fichier Excel</h3>
         <button class="icon-btn" type="button" data-act="close" aria-label="Fermer">${icon("close")}</button></div>
-      <div class="def"><span class="k">Exporter</span><p>Télécharge tout l'inventaire en .xlsx, avec les familles, kits, seuils et favoris. Garde la colonne ID si tu veux réimporter le fichier plus tard.</p></div>
+      <div class="def"><span class="k">Exporter</span><p>Télécharge tout l'inventaire en .xlsx, avec les familles, valeurs, kits, emplacements, seuils et favoris. Garde la colonne ID si tu veux réimporter le fichier plus tard.</p></div>
       <button class="btn primary" type="button" data-act="export" ${downloads ? "" : "disabled"}>${icon("down")}Exporter vers Excel</button>
       ${downloads ? "" : `<p class="sub" style="margin:0">L'export n'est pas disponible dans cette vue.</p>`}
-      <div class="def"><span class="k">Importer</span><p>Choisis un fichier Excel (ton ancien format ou un export de l'app). Les lignes reconnues sont mises à jour, les nouvelles sont ajoutées. Rien n'est supprimé.</p></div>
+      <div class="def"><span class="k">Importer</span><p>Choisis un fichier Excel (ton ancien format ou un export de l'app). Les lignes reconnues sont mises à jour, quantités comprises, et les nouvelles sont ajoutées. Aucun composant n'est supprimé.</p></div>
       <button class="btn" type="button" data-act="import" ${S.canWrite && db ? "" : "disabled"}>${icon("up")}Choisir un fichier Excel</button>
       ${local ? `<p class="sub" style="margin:0">Ton inventaire est enregistré sur cet appareil seulement. Exporte-le de temps en temps pour en garder une copie.</p>` : ""}
       ${sh.msg ? `<div class="notice">${esc(sh.msg)}</div>` : ""}`;
@@ -701,7 +705,7 @@ function onSave(ev) {
   const fd = new FormData(ev.target), sh = S.sheet;
   const num = v => v === "" || v === null ? null : Math.max(0, Math.round(Number(v)) || 0);
   const data = {
-    nom: String(fd.get("nom")).trim(), ref: String(fd.get("ref")).trim(), famille: String(fd.get("famille")),
+    nom: String(fd.get("nom")).trim(), ref: String(fd.get("ref")).trim(), valeur: String(fd.get("valeur")).trim(), emplacement: String(fd.get("emplacement")).trim(), famille: String(fd.get("famille")),
     qty: num(fd.get("qty")) ?? 0, seuil: num(fd.get("seuil")), caract: String(fd.get("caract")).trim(),
     notes: String(fd.get("notes")).trim(), kit: String(fd.get("kit")).trim(), etat: String(fd.get("etat")).trim(),
   };
@@ -730,12 +734,12 @@ function loadXlsx() {
     document.head.appendChild(s);
   });
 }
-const COLS = ["ID", "Famille", "Composant", "Référence / modèle", "Quantité", "Seuil stock bas", "Kit / projet", "État", "Favori", "Caractéristiques", "Notes", "Catégorie (Excel d'origine)"];
+const COLS = ["ID", "Famille", "Composant", "Référence / modèle", "Valeur / format", "Quantité", "Seuil stock bas", "Kit / projet", "Emplacement", "État", "Favori", "Caractéristiques", "Notes", "Catégorie (Excel d'origine)"];
 async function doExport() {
   try { await loadXlsx(); } catch { toast("Impossible de charger le module Excel. Vérifie ta connexion."); return; }
-  const rows = sorted(all()).map(i => [i.id, famOf(i).label, i.nom, i.ref || "", qtyOf(i), i.seuil ?? "", i.kit || "", i.etat || "", i.fav ? "oui" : "", i.caract || "", i.notes || "", i.categorie || ""]);
+  const rows = sorted(all()).map(i => [i.id, famOf(i).label, i.nom, i.ref || "", i.valeur || "", qtyOf(i), i.seuil ?? "", i.kit || "", i.emplacement || "", i.etat || "", i.fav ? "oui" : "", i.caract || "", i.notes || "", i.categorie || ""]);
   const ws = XLSX.utils.aoa_to_sheet([COLS, ...rows]);
-  ws["!cols"] = [8, 24, 40, 24, 9, 10, 14, 10, 7, 50, 50, 24].map(w => ({ wch: w }));
+  ws["!cols"] = [8, 24, 40, 24, 20, 9, 10, 14, 16, 10, 7, 50, 50, 24].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Inventaire");
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   const d = new Date(), name = `Inventaire Electronix ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.xlsx`;
@@ -778,7 +782,7 @@ async function readImport(file) {
   const H = aoa[hi].map(norm), col = test => H.findIndex(test);
   const ix = {
     id: col(h => h === "id"), fam: col(h => h === "famille"), cat: col(h => h.startsWith("categorie")),
-    nom: col(h => h === "composant"), ref: col(h => h.startsWith("reference")), qty: col(h => h.startsWith("quantite")),
+    nom: col(h => h === "composant"), ref: col(h => h.startsWith("reference")), valeur: col(h => h.startsWith("valeur")), empl: col(h => h.startsWith("emplacement")), qty: col(h => h.startsWith("quantite")),
     seuil: col(h => h.startsWith("seuil")), kit: col(h => h.startsWith("kit")), etat: col(h => h.startsWith("etat")),
     fav: col(h => h.startsWith("favori")), caract: col(h => h.startsWith("caracteristique")), notes: col(h => h.startsWith("note")),
   };
@@ -789,6 +793,8 @@ async function readImport(file) {
     if (!nom) return;
     const d = { nom, ref: get(r, "ref") ?? "", caract: get(r, "caract") ?? "", notes: get(r, "notes") ?? "" };
     if (ix.qty >= 0) d.qty = Math.max(0, Math.round(parseFloat(String(get(r, "qty")).replace(",", "."))) || 0);
+    if (ix.valeur >= 0) d.valeur = get(r, "valeur");
+    if (ix.empl >= 0) d.emplacement = get(r, "empl");
     if (ix.cat >= 0) d.categorie = get(r, "cat");
     const fam = ix.fam >= 0 ? get(r, "fam") : "";
     // Excel exporté avant la famille « Écrans » : les écrans y étaient rangés sous « Lumière & affichage »
@@ -806,22 +812,32 @@ async function readImport(file) {
     if (ix.fav >= 0) d.fav = ["oui", "x", "1", "true", "vrai"].includes(norm(get(r, "fav")));
     rows.push({ id: get(r, "id"), data: d, line: hi + 2 + n });
   });
-  // Correspondance : par ID, sinon par nom + référence (dans l'ordre, pour les doublons)
-  const byKey = new Map(), used = new Set();
-  for (const it of sorted(all())) { const k = norm(it.nom) + "|" + norm(it.ref); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(it); }
+  // Correspondance : par ID, sinon par nom + référence. Entre homonymes (ex. deux boutons de tailles différentes),
+  // la valeur, puis le kit, puis les caractéristiques départagent ; à égalité, l'ordre du fichier.
+  const key = d => norm(d.nom) + "|" + norm(d.ref), tight = v => norm(v).replace(/\s/g, "");
+  const match = new Map(), used = new Set(), groups = new Map(), pairs = [];
+  const link = (r, it) => { match.set(r, it); used.add(it.id); };
+  for (const r of rows) { const it = r.id && S.items.get(r.id); if (it && !used.has(it.id)) link(r, it); }
+  for (const it of sorted(all())) if (!used.has(it.id)) { const k = key(it); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  const score = (d, it) => {
+    const v = tight(d.valeur), w = tight(it.valeur), c = tight(it.caract);
+    return (v && (w ? v === w : c.includes(v)) ? 4 : 0) + (norm(d.kit) === norm(it.kit) ? 2 : 0) + (c && c === tight(d.caract) ? 1 : 0);
+  };
+  for (const r of rows) if (!match.has(r)) for (const it of groups.get(key(r.data)) || []) pairs.push([score(r.data, it), r, it]);
+  pairs.sort((x, y) => y[0] - x[0]);  // tri stable : l'ordre du fichier est gardé à égalité
+  for (const [, r, it] of pairs) if (!match.has(r) && !used.has(it.id)) link(r, it);
   const plan = { adds: [], updates: [], same: 0 };
   let ordre = Math.max(0, ...all().map(i => i.ordre || 0));
   for (const r of rows) {
-    let ex = r.id && S.items.get(r.id);
-    if (ex && used.has(ex.id)) ex = null;
-    if (!ex) ex = (byKey.get(norm(r.data.nom) + "|" + norm(r.data.ref)) || []).find(i => !used.has(i.id));
+    const ex = match.get(r);
     if (ex) {
-      used.add(ex.id);
+      // Une case vide n'efface ces infos que si la ligne porte l'ID de l'app, donc vient d'un export.
+      if (r.id !== ex.id) for (const k of ["valeur", "emplacement", "kit", "seuil"]) if (r.data[k] === "" || r.data[k] === null) delete r.data[k];
       const ch = {};
       for (const [k, v] of Object.entries(r.data)) if ((ex[k] ?? (k === "seuil" ? null : "")) !== v && !(k === "fav" && !!ex.fav === v)) ch[k] = v;
       Object.keys(ch).length ? plan.updates.push({ id: ex.id, data: ch }) : plan.same++;
     } else {
-      plan.adds.push({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), data: { seuil: null, fav: false, qty: 0, categorie: "", ordre: ++ordre, ...r.data } });
+      plan.adds.push({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), data: { seuil: null, fav: false, qty: 0, categorie: "", valeur: "", emplacement: "", ordre: ++ordre, ...r.data } });
     }
   }
   return plan;
