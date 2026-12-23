@@ -1,36 +1,860 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Électronix</title>
-<meta name="claude:search" content="Inventaire de composants électroniques en français : on cherche une pièce, on ajuste sa quantité, on fixe un seuil de stock bas, on range par famille, par kit et en favoris, et on importe ou exporte un fichier Excel. App mobile en pixel art, avec un petit perso dont l'humeur suit le stock, en modes jour et nuit. Aussi : gestion de stock, tiroir à composants, électronique, Arduino.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/ds.css">
-<link rel="stylesheet" href="css/app.css">
-</head>
-<body>
-<div id="app">
-  <header id="head"></header>
-  <div class="cherche" role="search"><div>
-    <span data-ic="search"></span>
-    <input id="q" class="inp" type="search" placeholder="Chercher un composant" autocomplete="off" aria-label="Chercher un composant">
-    <button type="button" data-act="clear-search" data-ic="x" aria-label="Effacer la recherche" hidden></button>
-  </div></div>
-  <main id="view"></main>
-</div>
-<button class="fab" id="fab" type="button" data-act="add" data-ic="plus" hidden><span>Composant</span></button>
-<nav class="tabs" aria-label="Navigation"><div>
-  <button type="button" data-act="go" data-v="accueil" data-ic="home"><span>Accueil</span></button>
-  <button type="button" data-act="go" data-v="familles" data-ic="grid"><span>Familles</span></button>
-  <button type="button" data-act="go" data-v="kits" data-ic="box"><span>Kits</span></button>
-  <button type="button" data-act="go" data-v="favoris" data-ic="star"><span>Favoris</span></button>
-</div></nav>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout : une colonne façon app mobile (max 560px), barre d'onglets fixe en bas, fiches en feuille glissante. */
+:root {
+  --bg: #F1F3F6; --surface: #FFFFFF; --surface-2: #E8ECF1; --fg: #16202B; --muted: #5A6576; --line: #D7DDE5;
+  --accent: #B85A22; --accent-ink: #FFFFFF;
+  --warn: #C77700; --crit: #C62F2F; --ok: #2E8B57;
+  --f-cerveaux: #6E52E8; --f-capteurs: #0D8F8F; --f-lumiere: #C98A00; --f-boutons: #D9483A; --f-comm: #2C6FD6;
+  --f-base: #8A5A32; --f-connect: #2F8A4F; --f-son: #C43C7A; --f-atelier: #5E6C80;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r: 14px;
+  --px-bg: transparent; /* fond des icônes pixel art : crème la nuit, pour garder le contour marine lisible */
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1319; --surface: #161D25; --surface-2: #202A35; --fg: #E6EBF1; --muted: #98A4B4; --line: #2A3542;
+  --accent: #E58A4E; --accent-ink: #1A0E05; --warn: #F0A63A; --crit: #FF6B6B; --ok: #56C487;
+  --f-cerveaux: #9C87FF; --f-capteurs: #3CC6C6; --f-lumiere: #F2BE3A; --f-boutons: #FF7A6B; --f-comm: #6AA5FF;
+  --f-base: #C9946A; --f-connect: #5CC47E; --f-son: #F0729F; --f-atelier: #95A3B8; --px-bg: #FFF9E5; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1319; --surface: #161D25; --surface-2: #202A35; --fg: #E6EBF1; --muted: #98A4B4; --line: #2A3542;
+  --accent: #E58A4E; --accent-ink: #1A0E05; --warn: #F0A63A; --crit: #FF6B6B; --ok: #56C487;
+  --f-cerveaux: #9C87FF; --f-capteurs: #3CC6C6; --f-lumiere: #F2BE3A; --f-boutons: #FF7A6B; --f-comm: #6AA5FF;
+  --f-base: #C9946A; --f-connect: #5CC47E; --f-son: #F0729F; --f-atelier: #95A3B8; --px-bg: #FFF9E5; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); -webkit-tap-highlight-color: transparent; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 560px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* En-tête */
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); padding-block: 12px 10px; }
+.top-row { display: flex; align-items: center; gap: 10px; }
+.brand { font: 700 22px/1 var(--display); letter-spacing: .02em; flex: 1; display: flex; align-items: center; gap: 8px; }
+.brand svg { width: 28px; height: 28px; padding: 2px; border-radius: 6px; background: var(--px-bg); }
+.icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; flex: none; }
+.icon-btn svg { width: 20px; height: 20px; }
+.search { margin-top: 10px; position: relative; }
+.search input { width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 0 40px 0 40px; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search > svg { position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.search .clear { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--muted); }
+
+main { padding-block: 4px 110px; display: grid; gap: 22px; }
+h2 { font: 600 13px/1.2 var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
+h1.view { font: 700 26px/1.1 var(--display); margin: 4px 0 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+
+/* Résumé */
+.hero { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.hero .big { font: 700 44px/1 var(--display); font-variant-numeric: tabular-nums; }
+.hero .lbl { color: var(--muted); margin-top: 4px; }
+.hero .facts { display: grid; gap: 2px; text-align: right; color: var(--muted); font-size: 13px; }
+.hero .facts b { color: var(--fg); font-weight: 600; }
+
+/* Graphique */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 2px; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 5px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.chart-head h2 { margin: 0; }
+.bars { display: grid; gap: 8px; }
+.bar { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; border: 0; background: none; padding: 0; text-align: left; }
+.bar .ic { width: 34px; height: 34px; }
+.bar .track { min-width: 0; }
+.bar .name { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 3px; }
+.bar .name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .rail { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.bar .fill { height: 100%; border-radius: 4px; transition: width .35s ease; }
+
+/* Icônes de famille */
+.ic { border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 15%, var(--px-bg)); }
+.ic svg { width: 24px; height: 24px; }
+.tile .ic svg, .card .ic svg { width: 30px; height: 30px; }
+.fam-head .ic svg, .sheet-head .ic svg { width: 36px; height: 36px; }
+.fav-chip .ic svg { width: 20px; height: 20px; }
+
+/* Tuiles familles */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile { display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); text-decoration: none; color: inherit; min-width: 0; }
+.tile .ic { width: 40px; height: 40px; }
+.tile .t { font-weight: 600; font-size: 13px; line-height: 1.25; }
+.tile .n { font: 600 12px var(--mono); color: var(--muted); }
+.tile:active { transform: scale(.98); }
+
+/* Listes de composants */
+.list { display: grid; gap: 8px; }
+.card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 10px 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.card .ic { width: 44px; height: 44px; }
+.card .body { min-width: 0; border: 0; background: none; padding: 0; text-align: left; display: grid; gap: 2px; }
+.card .nm { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.card .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.chip.kit { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.chip.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.chip.crit { color: var(--crit); background: color-mix(in srgb, var(--crit) 14%, transparent); }
+.star { width: 14px; height: 14px; color: var(--f-lumiere); }
+
+.stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.stepper button { width: 34px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--muted); }
+.stepper button svg { width: 16px; height: 16px; }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.stepper .q { min-width: 34px; text-align: center; font: 600 15px var(--mono); font-variant-numeric: tabular-nums; }
+.stepper.warn .q { color: var(--warn); }
+.stepper.crit .q { color: var(--crit); }
+
+/* En-tête de famille */
+.fam-head { display: flex; gap: 14px; align-items: center; }
+.fam-head .ic { width: 56px; height: 56px; border-radius: 16px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; text-decoration: none; color: inherit; }
+.btn svg { width: 18px; height: 18px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.danger { color: var(--crit); }
+.btn.danger.solid { background: var(--crit); color: #fff; border-color: transparent; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* Encarts */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.empty { color: var(--muted); font-size: 14px; }
+.records { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rec { padding: 12px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.rec .k { font-size: 12px; color: var(--muted); }
+.rec .v { font: 700 22px/1.1 var(--display); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.rec .d { font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.favs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.fav-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); max-width: 220px; }
+.fav-chip .ic { width: 30px; height: 30px; border-radius: 8px; }
+.fav-chip span { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-chip .mono { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+/* Kits */
+.kit-card { display: grid; gap: 8px; padding: 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: inherit; }
+.kit-card .t { font: 700 18px var(--display); }
+.dots { display: flex; gap: 4px; flex-wrap: wrap; }
+.dots i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+
+/* Barre d'onglets */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+nav.tabs a { display: grid; justify-items: center; gap: 2px; padding: 8px 0 9px; font-size: 11.5px; font-weight: 600; color: var(--muted); text-decoration: none; }
+nav.tabs a svg { width: 22px; height: 22px; }
+nav.tabs a[aria-current="page"] { color: var(--accent); }
+
+/* Feuille (fiche composant, menus) */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(8, 12, 18, .45); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 92%; overflow-y: auto; background: var(--surface); border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); animation: up .22s ease; overscroll-behavior: contain; }
+@keyframes up { from { transform: translateY(30px); opacity: .6; } }
+.sheet .wrap { display: grid; gap: 16px; padding-block: 8px 0; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; }
+.sheet-head { display: grid; grid-template-columns: 56px 1fr 40px; gap: 12px; align-items: start; }
+.sheet-head .ic { width: 56px; height: 56px; border-radius: 16px; }
+.sheet-head h3 { font: 700 20px/1.2 var(--display); margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.sheet-head .famlbl { font-size: 12.5px; font-weight: 600; color: var(--c); margin-bottom: 2px; }
+.qty-big { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); }
+.qty-big .v { font: 700 36px/1 var(--display); font-variant-numeric: tabular-nums; }
+.qty-big .lbl { font-size: 12px; color: var(--muted); }
+.qty-big .stepper button { width: 48px; height: 48px; }
+.qty-big .stepper button svg { width: 22px; height: 22px; }
+.def { display: grid; gap: 4px; }
+.def .k { font: 600 12px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.def p { margin: 0; max-width: 65ch; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row .btn { flex: 1 1 auto; }
+.seuil { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.confirm { padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--crit) 40%, transparent); background: color-mix(in srgb, var(--crit) 8%, transparent); display: grid; gap: 10px; }
+
+form.edit { display: grid; gap: 12px; }
+form.edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+form.edit input, form.edit select, form.edit textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; font-weight: 400; color: var(--fg); font-size: 15px; }
+form.edit textarea { min-height: 76px; resize: vertical; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.2); }
+.notice { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--fg); font-size: 14px; }
+
+@media (max-width: 360px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero .big { font-size: 36px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></symbol>
+    <symbol id="i-star-o" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3.5l9 7.5M5.5 9.5V20.5h13V9.5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-kit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7.2 12 3l9 4.2-9 4.2zM3 7.2v9.6L12 21l9-4.2V7.2M12 11.4V21"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div class="brand"><span id="logo" style="display:flex"></span>Électronix</div>
+      <button class="icon-btn" type="button" data-act="menu" aria-label="Importer ou exporter Excel"><svg><use href="#i-more"/></svg></button>
+    </div>
+    <div class="search">
+      <svg><use href="#i-search"/></svg>
+      <input id="q" type="search" placeholder="Chercher un composant, une référence…" autocomplete="off" aria-label="Chercher un composant">
+      <button class="clear" type="button" data-act="clear-search" aria-label="Effacer la recherche" hidden><svg width="18" height="18"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="view" aria-live="polite"></main>
+
+<nav class="tabs" aria-label="Navigation">
+  <div class="in">
+    <a href="#accueil" data-tab="accueil"><svg><use href="#i-home"/></svg>Accueil</a>
+    <a href="#familles" data-tab="familles"><svg><use href="#i-grid"/></svg>Familles</a>
+    <a href="#kits" data-tab="kits"><svg><use href="#i-kit"/></svg>Kits</a>
+    <a href="#favoris" data-tab="favoris"><svg><use href="#i-star-o"/></svg>Favoris</a>
+  </div>
+</nav>
+
 <div id="sheet-root"></div>
 <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
-<script src="js/ds.js"></script>
-<script src="js/icones.js"></script>
-<script src="js/app.js"></script>
-</body>
-</html>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- Familles ---------- */
+const FAMS = [
+  { id: "cerveaux", label: "Cerveaux", long: "Microcontrôleurs, cartes et circuits intégrés" },
+  { id: "capteurs", label: "Capteurs", long: "Mesurer et détecter le monde physique" },
+  { id: "lumiere",  label: "Lumière & affichage", long: "LED, écrans, matrices et afficheurs" },
+  { id: "boutons",  label: "Boutons & contrôles", long: "Boutons, joysticks et claviers" },
+  { id: "comm",     label: "Communication sans fil", long: "Radio 433 MHz, RFID et NFC" },
+  { id: "base",     label: "Composants de base", long: "Résistances, condensateurs, diodes, transistors" },
+  { id: "connect",  label: "Connectique & prototypage", long: "Fils, barrettes, breadboards et PCB" },
+  { id: "son",      label: "Alimentation, moteurs & son", long: "Buzzers, servos et alimentation" },
+  { id: "atelier",  label: "Atelier", long: "Outils, visserie et matériel de montage" },
+];
+const FAM = Object.fromEntries(FAMS.map(f => [f.id, f]));
+const famOf = it => FAM[it.famille] || FAM.atelier;
+const cvar = id => `var(--f-${FAM[id] ? id : "atelier"})`;
+
+/* ---------- Utilitaires ---------- */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "kit";
+const fmt = n => new Intl.NumberFormat("fr-CA").format(n);
+const icon = (id, cls = "") => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+
+/* ---------- État ---------- */
+const S = {
+  items: new Map(), loaded: false, confirmed: false, slow: false, error: null,
+  canWrite: true, pending: new Map(), chart: "refs", sort: "ordre", search: "",
+  sheet: null,
+};
+let db = null, downloads = null;
+
+const qtyOf = it => S.pending.has(it.id) ? S.pending.get(it.id) : (Number(it.qty) || 0);
+const level = it => {
+  const q = qtyOf(it), s = it.seuil;
+  if (q <= 0) return "crit";
+  if (s !== null && s !== undefined && s !== "" && q <= Number(s)) return "warn";
+  return "";
+};
+const all = () => [...S.items.values()];
+
+/* ---------- Petits dessins propres au sujet ---------- */
+// Code couleur des résistances (4 anneaux, tolérance ±1 % = marron)
+const BANDS = ["#1b1b1b", "#7a4a22", "#d12d2d", "#ee7a1a", "#f2c81f", "#2f9e44", "#2f6fe0", "#8a4fd6", "#8f8f8f", "#f5f5f5"];
+function resistorValue(it) {
+  if (!/^resistance/.test(norm(it.nom))) return null;
+  const m = String(it.ref + " " + it.nom).match(/(\d+(?:[.,]\d+)?)\s*([kKM]?)\s*Ω/);
+  if (!m) return null;
+  let v = parseFloat(m[1].replace(",", ".")) * ({ k: 1e3, K: 1e3, M: 1e6 }[m[2]] || 1);
+  if (!(v >= 1)) return null;
+  let exp = Math.floor(Math.log10(v)) - 1, sig = Math.round(v / Math.pow(10, exp));
+  if (sig >= 100) { sig = Math.round(sig / 10); exp++; }
+  if (exp < 0 || exp > 9) return null;
+  return [Math.floor(sig / 10), sig % 10, exp];
+}
+/* Icônes pixel art des familles et des pièces */
+const INKS = { "#": "#14007F", o: "#FF957F", w: "#FFF9E5" };
+
+const GRIDS = {
+  cerveaux: ["..#.#..#.#..", "..#.#..#.#..", ".##########.", "##oooooooo##", ".#o######o#.", "##o#wwww#o##", "##o#wwww#o##", ".#o######o#.", "##oooooooo##", ".##########.", "..#.#..#.#..", "..#.#..#.#.."],
+  capteurs: ["############", "#oooooooooo#", "#o###oo###o#", "##www##www##", "##w#w##w#w##", "##www##www##", "#o###oo###o#", "#oooooooooo#", "############", "...#.##.#...", "...#.##.#..."],
+  lumiere: ["....####....", "...#oooo#...", "..#owwooo#..", "..#owoooo#..", "..#oooooo#..", "..#oooooo#..", "..#oooooo#..", ".##########.", ".#oooooooo#.", ".##########.", "....#..#....", "....#..#...."],
+  boutons: [".....##.....", "....#oo#....", "...#owoo#...", "...#oooo#...", "....#oo#....", ".....##.....", ".....##.....", ".####ww####.", "#wwwwwwwwww#", "#wwwwwwwoow#", "#wwwwwwwwww#", "############"],
+  comm: ["#..........#", "#.#......#.#", "#.#.####.#.#", "#.#.#oo#.#.#", "#.#.####.#.#", "#.#..##..#.#", "#....##....#", ".....##.....", "....#ww#....", "....#oo#....", "...#wwww#...", "...######..."],
+  base: [".##########.", ".#o#ww#o#o#.", "##o#ww#o#o##", "##o#ww#o#o##", ".#o#ww#o#o#.", ".##########."],
+  connect: ["...##..##...", "...##..##...", "...##..##...", ".##########.", ".#oooooooo#.", ".#owwwwwwo#.", ".#oooooooo#.", "..#oooooo#..", "...######...", ".....##.....", ".....##.....", ".....##....."],
+  son: [".....##.....", "....#o#...#.", "...#oo#.#..#", "####oo#..#.#", "#wwooo#..#.#", "#wwooo#..#.#", "#wwooo#..#.#", "####oo#..#.#", "...#oo#.#..#", "....#o#...#.", ".....##....."],
+  atelier: [".........##.", "........#oo#", ".......#ooo#", "......#ooo#.", ".....#ooo#..", ".....#oo#...", "....####....", "...#w#......", "..#w#.......", ".#w#........", "#w#.........", "##.........."],
+};
+
+function draw(grid, ink) {
+  const w = grid[0].length, h = grid.length, n = Math.max(w, h);
+  let r = "";
+  grid.forEach((row, y) => [...row].forEach((ch, x) => {
+    const c = ink(ch, x);
+    if (c) r += `<rect x="${x + ((n - w) >> 1)}" y="${y + ((n - h) >> 1)}" width="1" height="1" fill="${c}"/>`;
+  }));
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+}
+const pixel = id => draw(GRIDS[id] || GRIDS.atelier, ch => INKS[ch]);
+
+// La couleur renseigne sur la pièce : DEL à sa couleur, résistance avec ses vrais anneaux.
+const led = colors => draw(GRIDS.lumiere, (ch, x) => ch === "o" ? colors[Math.min(colors.length - 1, Math.floor((x - 2) / 8 * colors.length))] : INKS[ch]);
+const RES = ["..############..", "..#a.b.c...t.#..", "###a.b.c...t.###", "###a.b.c...t.###", "..#a.b.c...t.#..", "..############.."];
+const resistor = bands => {
+  const ink = { ...INKS, a: bands[0], b: bands[1], c: bands[2], t: "#7A4A22" };
+  const body = RES.map(r => r.replace(/#(a.*)#/, m => m.replace(/\./g, "e")));
+  return draw(body, ch => ch === "e" ? "#E8D2A6" : ink[ch]);
+};
+const LED_COL = [["rouge", "#e53935"], ["bleu", "#2f6bff"], ["vert", "#2ead4b"], ["jaune", "#f2c230"], ["blanc", "#f6f4ea"], ["uv", "#8a4dff"], ["rose", "#ff6fa8"]];
+function ledColors(it) {
+  const n = norm(it.nom);
+  if (!/^(led|filament led|bande led)/.test(n)) return null;
+  if (/rgb|adressable|misc/.test(n)) return ["#e53935", "#2ead4b", "#2f6bff"];
+  const f = LED_COL.find(([k]) => new RegExp("\\b" + k).test(n));
+  return f ? [f[1]] : null;
+}
+function itemIcon(it, size = "") {
+  const f = famOf(it), b = resistorValue(it), c = ledColors(it);
+  const inner = b ? resistor(b.map(i => BANDS[i])) : c ? led(c) : pixel(f.id);
+  return `<span class="ic ${size}" style="--c:${cvar(f.id)}" aria-hidden="true">${inner}</span>`;
+}
+const famIcon = id => `<span class="ic" style="--c:${cvar(id)}" aria-hidden="true">${pixel(id)}</span>`;
+document.getElementById("logo").innerHTML = pixel("cerveaux");
+
+/* ---------- Rendu des vues ---------- */
+const view = document.getElementById("view");
+
+function stepper(it, big = false) {
+  const q = qtyOf(it), lv = level(it), dis = S.canWrite ? "" : "disabled";
+  return `<div class="stepper ${lv}">
+    <button type="button" data-act="dec" data-id="${esc(it.id)}" aria-label="Retirer un ${esc(it.nom)}" ${q <= 0 || dis ? "disabled" : ""}>${icon("minus")}</button>
+    ${big ? "" : `<span class="q">${fmt(q)}</span>`}
+    <button type="button" data-act="inc" data-id="${esc(it.id)}" aria-label="Ajouter un ${esc(it.nom)}" ${dis}>${icon("plus")}</button>
+  </div>`;
+}
+
+function card(it) {
+  const lv = level(it);
+  const tag = lv === "crit" ? `<span class="chip crit">Épuisé</span>` : lv === "warn" ? `<span class="chip warn">Stock bas</span>` : "";
+  return `<div class="card">
+    ${itemIcon(it)}
+    <button type="button" class="body" data-act="open" data-id="${esc(it.id)}">
+      <span class="nm">${esc(it.nom)}${it.fav ? ` ${icon("star", "star")}` : ""}</span>
+      <span class="meta">${it.ref ? `<span class="mono">${esc(it.ref)}</span>` : ""}${it.kit ? `<span class="chip kit">${esc(it.kit)}</span>` : ""}${tag}</span>
+    </button>
+    ${stepper(it)}
+  </div>`;
+}
+
+function sorted(list) {
+  const by = S.sort;
+  return [...list].sort((a, b) =>
+    by === "nom" ? a.nom.localeCompare(b.nom, "fr") :
+    by === "qty" ? qtyOf(b) - qtyOf(a) || a.nom.localeCompare(b.nom, "fr") :
+    (a.ordre ?? 1e9) - (b.ordre ?? 1e9));
+}
+const sortBar = () => `<div class="seg" role="group" aria-label="Trier">
+  ${[["ordre", "Excel"], ["nom", "A → Z"], ["qty", "Quantité"]].map(([k, l]) => `<button type="button" data-act="sort" data-v="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join("")}</div>`;
+
+function statusBlock() {
+  if (S.error === "nodb") return `<div class="panel empty">Ouvre cette page depuis ton compte claude.ai (connecté) pour voir et modifier ton inventaire.</div>`;
+  if (S.error) return `<div class="panel empty">La base de données ne répond plus (${esc(S.error)}). Recharge la page pour réessayer.</div>`;
+  if (!S.loaded) return `<div class="panel empty">${S.slow ? "La base de données ne répond pas encore. Vérifie ta connexion : l'inventaire s'affichera dès qu'elle répondra." : "Chargement de l'inventaire…"}</div>`;
+  if (!S.items.size) return `<div class="panel"><p style="margin:0 0 10px">Ton inventaire est vide. Importe ton fichier Excel ou ajoute un premier composant.</p>
+    <div class="row"><button class="btn primary" type="button" data-act="import">${icon("up")}Importer un Excel</button><button class="btn" type="button" data-act="add">${icon("plus")}Ajouter</button></div></div>`;
+  return null;
+}
+
+function vHome() {
+  const st = statusBlock(); if (st) return st;
+  const items = all();
+  const pieces = items.reduce((s, it) => s + qtyOf(it), 0);
+  const kits = new Set(items.map(i => i.kit).filter(Boolean));
+  const per = FAMS.map(f => {
+    const l = items.filter(i => famOf(i).id === f.id);
+    return { f, refs: l.length, pcs: l.reduce((s, i) => s + qtyOf(i), 0) };
+  });
+  const key = S.chart === "refs" ? "refs" : "pcs";
+  const ordered = [...per].sort((a, b) => b[key] - a[key]);
+  const max = Math.max(1, ...per.map(p => p[key]));
+  const watch = items.filter(i => level(i)).sort((a, b) => qtyOf(a) - qtyOf(b));
+  const favs = items.filter(i => i.fav);
+  const top = [...items].sort((a, b) => qtyOf(b) - qtyOf(a))[0];
+  const uniques = items.filter(i => qtyOf(i) === 1).length;
+  const bigFam = [...per].sort((a, b) => b.refs - a.refs)[0];
+
+  return `
+  ${S.canWrite ? "" : `<div class="notice">Lecture seule : tu peux consulter l'inventaire mais pas le modifier.</div>`}
+  <section class="hero">
+    <div><div class="big">${fmt(pieces)}</div><div class="lbl">pièces dans ton stock</div></div>
+    <div class="facts"><span><b>${fmt(items.length)}</b> références</span><span><b>${FAMS.length}</b> familles</span><span><b>${kits.size}</b> ${kits.size > 1 ? "kits" : "kit"}</span></div>
+  </section>
+
+  <section>
+    <div class="chart-head"><h2>Répartition</h2>
+      <div class="seg" role="group" aria-label="Mesurer en">
+        <button type="button" data-act="chart" data-v="refs" aria-pressed="${S.chart === "refs"}">Références</button>
+        <button type="button" data-act="chart" data-v="pcs" aria-pressed="${S.chart === "pcs"}">Pièces</button>
+      </div></div>
+    <div class="bars">${ordered.map(p => `
+      <a class="bar" href="#f-${p.f.id}" style="text-decoration:none;color:inherit">
+        ${famIcon(p.f.id)}
+        <span class="track"><span class="name"><span>${esc(p.f.label)}</span><span class="mono">${fmt(p[key])}</span></span>
+        <span class="rail" style="display:block"><span class="fill" style="display:block;width:${(p[key] / max * 100).toFixed(1)}%;background:${cvar(p.f.id)}"></span></span></span>
+      </a>`).join("")}</div>
+  </section>
+
+  <section><h2>À surveiller</h2>
+    ${watch.length ? `<div class="list">${watch.slice(0, 8).map(card).join("")}</div>${watch.length > 8 ? `<p class="sub">+ ${watch.length - 8} autres</p>` : ""}`
+      : `<div class="panel empty">Rien à surveiller pour l'instant. Fixe un seuil de stock bas sur une fiche : le composant apparaîtra ici quand il en restera peu.</div>`}
+  </section>
+
+  <section><h2>Favoris</h2>
+    ${favs.length ? `<div class="favs">${favs.map(i => `<button type="button" class="fav-chip" data-act="open" data-id="${esc(i.id)}">${itemIcon(i)}<span>${esc(i.nom)}</span><span class="mono">×${fmt(qtyOf(i))}</span></button>`).join("")}</div>`
+      : `<div class="panel empty">Touche l'étoile sur une fiche pour épingler tes composants les plus utilisés.</div>`}
+  </section>
+
+  <section><h2>Records</h2>
+    <div class="records">
+      ${top ? `<button type="button" class="rec" data-act="open" data-id="${esc(top.id)}" style="text-align:left"><div class="k">Le plus abondant</div><div class="v">×${fmt(qtyOf(top))}</div><div class="d">${esc(top.nom)}</div></button>` : ""}
+      <div class="rec"><div class="k">Pièces uniques</div><div class="v">${fmt(uniques)}</div><div class="d">références en un seul exemplaire</div></div>
+      <a class="rec" href="#f-${bigFam.f.id}" style="text-decoration:none;color:inherit"><div class="k">Plus grande famille</div><div class="v">${fmt(bigFam.refs)}</div><div class="d">${esc(bigFam.f.label)}</div></a>
+    </div>
+  </section>`;
+}
+
+function vFamilies() {
+  const st = statusBlock(); if (st) return st;
+  const items = all();
+  return `<div><h1 class="view">Familles</h1><p class="sub">${FAMS.length} grandes familles, ${fmt(items.length)} références</p></div>
+  <div class="tiles">${FAMS.map(f => {
+    const n = items.filter(i => famOf(i).id === f.id).length;
+    return `<a class="tile" href="#f-${f.id}">${famIcon(f.id)}<span class="t">${esc(f.label)}</span><span class="n">${n} réf.</span></a>`;
+  }).join("")}</div>`;
+}
+
+function vFamily(id) {
+  const f = FAM[id]; if (!f) return vFamilies();
+  const st = statusBlock();
+  const list = sorted(all().filter(i => famOf(i).id === id));
+  const pcs = list.reduce((s, i) => s + qtyOf(i), 0);
+  return `<div class="fam-head">${famIcon(id)}<div style="min-width:0"><h1 class="view">${esc(f.label)}</h1><p class="sub">${esc(f.long)} · ${list.length} réf. · ${fmt(pcs)} pièces</p></div></div>
+  ${st || `<div class="toolbar">${sortBar()}${S.canWrite ? `<button class="btn" type="button" data-act="add" data-fam="${id}">${icon("plus")}Ajouter</button>` : ""}</div>
+  ${list.length ? `<div class="list">${list.map(card).join("")}</div>` : `<div class="panel empty">Aucun composant dans cette famille.</div>`}`}`;
+}
+
+function kitsMap() {
+  const m = new Map();
+  for (const it of all()) if (it.kit) { if (!m.has(it.kit)) m.set(it.kit, []); m.get(it.kit).push(it); }
+  return m;
+}
+function vKits() {
+  const st = statusBlock(); if (st) return st;
+  const m = kitsMap();
+  return `<div><h1 class="view">Kits & projets</h1><p class="sub">Les pièces regroupées par kit ou par projet</p></div>
+  ${m.size ? `<div class="list">${[...m].map(([k, l]) => `<a class="kit-card" href="#k-${slug(k)}">
+    <span class="t">${esc(k)}</span><span class="sub" style="margin:0">${l.length} réf. · ${fmt(l.reduce((s, i) => s + qtyOf(i), 0))} pièces</span>
+    <span class="dots">${l.map(i => `<i style="--c:${cvar(famOf(i).id)}"></i>`).join("")}</span></a>`).join("")}</div>`
+    : `<div class="panel empty">Aucun kit. Indique un kit ou un projet sur une fiche pour regrouper ses pièces ici.</div>`}`;
+}
+function vKit(s) {
+  const st = statusBlock(); if (st) return st;
+  const e = [...kitsMap()].find(([k]) => slug(k) === s);
+  if (!e) return vKits();
+  const [k, l] = e;
+  return `<div><h1 class="view">${esc(k)}</h1><p class="sub">${l.length} réf. · ${fmt(l.reduce((s2, i) => s2 + qtyOf(i), 0))} pièces</p></div>
+  <div class="toolbar">${sortBar()}</div><div class="list">${sorted(l).map(card).join("")}</div>`;
+}
+function vFavs() {
+  const st = statusBlock(); if (st) return st;
+  const l = sorted(all().filter(i => i.fav));
+  return `<div><h1 class="view">Favoris</h1><p class="sub">Tes composants épinglés</p></div>
+  ${l.length ? `<div class="list">${l.map(card).join("")}</div>` : `<div class="panel empty">Aucun favori. Ouvre une fiche et touche l'étoile pour l'épingler ici.</div>`}`;
+}
+function vSearch() {
+  const st = statusBlock(); if (st) return st;
+  const terms = norm(S.search).split(/\s+/).filter(Boolean);
+  const l = sorted(all().filter(it => {
+    const hay = norm([it.nom, it.ref, it.caract, it.notes, it.kit, famOf(it).label, it.categorie].join(" "));
+    return terms.every(t => hay.includes(t));
+  }));
+  return `<div><h1 class="view">Recherche</h1><p class="sub">${l.length} résultat${l.length > 1 ? "s" : ""} pour « ${esc(S.search)} »</p></div>
+  ${l.length ? `<div class="list">${l.map(card).join("")}</div>` : `<div class="panel empty">Aucun composant ne correspond. Essaie une référence (ex. HC-SR04) ou un mot du nom.</div>`}`;
+}
+
+function route() { return (location.hash.slice(1) || "accueil"); }
+function render() {
+  const r = route();
+  let html;
+  if (S.search.trim()) html = vSearch();
+  else if (r === "familles") html = vFamilies();
+  else if (r.startsWith("f-")) html = vFamily(r.slice(2));
+  else if (r === "kits") html = vKits();
+  else if (r.startsWith("k-")) html = vKit(r.slice(2));
+  else if (r === "favoris") html = vFavs();
+  else html = vHome();
+  view.innerHTML = html;
+  const tab = r.startsWith("f-") ? "familles" : r.startsWith("k-") ? "kits" : r;
+  document.querySelectorAll("nav.tabs a").forEach(a => {
+    if (!S.search.trim() && a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  if (S.sheet && S.sheet.mode === "view") renderSheet();
+}
+
+/* ---------- Feuille ---------- */
+const sheetRoot = document.getElementById("sheet-root");
+function closeSheet() { S.sheet = null; sheetRoot.innerHTML = ""; document.body.style.overflow = ""; }
+function openSheet(sh) { S.sheet = sh; document.body.style.overflow = "hidden"; renderSheet(); }
+
+function renderSheet() {
+  const sh = S.sheet; if (!sh) return;
+  let inner = "";
+  if (sh.mode === "view") {
+    const it = S.items.get(sh.id); if (!it) { closeSheet(); return; }
+    const f = famOf(it), q = qtyOf(it), lv = level(it);
+    const seuil = (it.seuil === null || it.seuil === undefined || it.seuil === "") ? null : Number(it.seuil);
+    inner = `
+      <div class="sheet-head" style="--c:${cvar(f.id)}">${itemIcon(it)}
+        <div style="min-width:0"><div class="famlbl">${esc(f.label)}</div><h3 id="sheet-title">${esc(it.nom)}</h3>${it.ref ? `<div class="mono sub">${esc(it.ref)}</div>` : ""}</div>
+        <button class="icon-btn" type="button" data-act="close" aria-label="Fermer">${icon("close")}</button></div>
+      <div class="qty-big"><div><div class="v" style="color:${lv === "crit" ? "var(--crit)" : lv === "warn" ? "var(--warn)" : "inherit"}">${fmt(q)}</div>
+        <div class="lbl">${lv === "crit" ? "Épuisé" : lv === "warn" ? "Stock bas" : "en stock"}</div></div>${stepper(it, true)}</div>
+      ${it.caract ? `<div class="def"><span class="k">Ce que c'est</span><p>${esc(it.caract)}</p></div>` : ""}
+      ${it.notes ? `<div class="def"><span class="k">À quoi ça sert</span><p>${esc(it.notes)}</p></div>` : ""}
+      ${(it.kit || it.etat || it.categorie) ? `<dl class="kv">
+        ${it.kit ? `<dt>Kit / projet</dt><dd><a href="#k-${slug(it.kit)}" data-act="close">${esc(it.kit)}</a></dd>` : ""}
+        ${it.etat ? `<dt>État</dt><dd>${esc(it.etat)}</dd>` : ""}
+        ${it.categorie ? `<dt>Catégorie Excel</dt><dd>${esc(it.categorie)}</dd>` : ""}</dl>` : ""}
+      <div class="panel seuil" style="padding:10px 12px"><div><div style="font-weight:600">Seuil de stock bas</div><div class="sub" style="margin:0;font-size:13px">${seuil === null ? "Aucun seuil" : `Alerte quand il en reste ${fmt(seuil)} ou moins`}</div></div>
+        <div class="stepper"><button type="button" data-act="seuil-dec" data-id="${esc(it.id)}" aria-label="Baisser le seuil" ${seuil === null || !S.canWrite ? "disabled" : ""}>${icon("minus")}</button><span class="q">${seuil === null ? "—" : fmt(seuil)}</span><button type="button" data-act="seuil-inc" data-id="${esc(it.id)}" aria-label="Monter le seuil" ${S.canWrite ? "" : "disabled"}>${icon("plus")}</button></div></div>
+      ${S.canWrite ? `<div class="row">
+        <button class="btn" type="button" data-act="fav" data-id="${esc(it.id)}" aria-pressed="${!!it.fav}">${icon(it.fav ? "star" : "star-o", it.fav ? "star" : "")}${it.fav ? "Favori" : "Ajouter aux favoris"}</button>
+        <button class="btn" type="button" data-act="edit" data-id="${esc(it.id)}">${icon("edit")}Modifier</button></div>` : ""}`;
+  } else if (sh.mode === "edit") {
+    const it = sh.id ? S.items.get(sh.id) : { nom: "", ref: "", qty: 1, famille: sh.fam || "cerveaux", caract: "", notes: "", etat: "", kit: "", seuil: null };
+    if (!it) { closeSheet(); return; }
+    const kits = [...kitsMap().keys()];
+    inner = `
+      <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">${sh.id ? "Modifier le composant" : "Nouveau composant"}</h3>
+        <button class="icon-btn" type="button" data-act="close" aria-label="Fermer">${icon("close")}</button></div>
+      <form class="edit" id="edit-form">
+        <label>Nom<input id="e-nom" name="nom" required value="${esc(it.nom)}"></label>
+        <div class="two"><label>Référence / modèle<input id="e-ref" name="ref" value="${esc(it.ref)}"></label>
+          <label>Famille<select id="e-fam" name="famille">${FAMS.map(f => `<option value="${f.id}" ${famOf(it).id === f.id ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label></div>
+        <div class="two"><label>Quantité<input id="e-qty" name="qty" type="number" min="0" inputmode="numeric" value="${qtyOf(it.id ? it : { id: "", qty: it.qty })}"></label>
+          <label>Seuil stock bas<input id="e-seuil" name="seuil" type="number" min="0" inputmode="numeric" placeholder="Aucun" value="${it.seuil ?? ""}"></label></div>
+        <label>Ce que c'est (caractéristiques)<textarea id="e-caract" name="caract">${esc(it.caract)}</textarea></label>
+        <label>À quoi ça sert (notes)<textarea id="e-notes" name="notes">${esc(it.notes)}</textarea></label>
+        <div class="two"><label>Kit / projet<input id="e-kit" name="kit" list="kit-list" value="${esc(it.kit)}"><datalist id="kit-list">${kits.map(k => `<option value="${esc(k)}">`).join("")}</datalist></label>
+          <label>État<input id="e-etat" name="etat" placeholder="ex. Usagé" value="${esc(it.etat)}"></label></div>
+        <div class="row"><button class="btn primary" type="submit">Enregistrer</button><button class="btn" type="button" data-act="${sh.id ? "back" : "close"}">Annuler</button></div>
+        ${sh.id ? (sh.confirmDel ? `<div class="confirm"><div>Supprimer « ${esc(it.nom)} » de l'inventaire ? Ça ne peut pas être annulé.</div>
+          <div class="row"><button class="btn danger solid" type="button" data-act="del-yes">Oui, supprimer</button><button class="btn" type="button" data-act="del-no">Garder</button></div></div>`
+          : `<button class="btn danger" type="button" data-act="del">Supprimer ce composant</button>`) : ""}
+      </form>`;
+  } else if (sh.mode === "menu") {
+    inner = `
+      <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">Fichier Excel</h3>
+        <button class="icon-btn" type="button" data-act="close" aria-label="Fermer">${icon("close")}</button></div>
+      <div class="def"><span class="k">Exporter</span><p>Télécharge tout l'inventaire en .xlsx, avec les familles, kits, seuils et favoris. Garde la colonne ID si tu veux réimporter le fichier plus tard.</p></div>
+      <button class="btn primary" type="button" data-act="export" ${downloads ? "" : "disabled"}>${icon("down")}Exporter vers Excel</button>
+      ${downloads ? "" : `<p class="sub" style="margin:0">L'export n'est pas disponible dans cette vue.</p>`}
+      <div class="def"><span class="k">Importer</span><p>Choisis un fichier Excel (ton ancien format ou un export de l'app). Les lignes reconnues sont mises à jour, les nouvelles sont ajoutées. Rien n'est supprimé.</p></div>
+      <button class="btn" type="button" data-act="import" ${S.canWrite && db ? "" : "disabled"}>${icon("up")}Choisir un fichier Excel</button>
+      ${sh.msg ? `<div class="notice">${esc(sh.msg)}</div>` : ""}`;
+  } else if (sh.mode === "import") {
+    const p = sh.plan;
+    inner = `
+      <div class="sheet-head" style="grid-template-columns:1fr 40px"><h3 id="sheet-title">Importer « ${esc(sh.file)} »</h3>
+        <button class="icon-btn" type="button" data-act="close" aria-label="Fermer" ${sh.busy ? "disabled" : ""}>${icon("close")}</button></div>
+      <div class="records">
+        <div class="rec"><div class="k">Nouveaux</div><div class="v">${p.adds.length}</div><div class="d">composants ajoutés</div></div>
+        <div class="rec"><div class="k">Mis à jour</div><div class="v">${p.updates.length}</div><div class="d">lignes modifiées</div></div>
+        <div class="rec"><div class="k">Inchangés</div><div class="v">${p.same}</div><div class="d">déjà identiques</div></div>
+      </div>
+      ${p.adds.length ? `<div class="def"><span class="k">Exemples de nouveaux</span><p>${p.adds.slice(0, 6).map(a => esc(a.data.nom)).join(" · ")}${p.adds.length > 6 ? " …" : ""}</p></div>` : ""}
+      ${sh.busy ? `<div class="notice">Import en cours : ${sh.done} / ${p.adds.length + p.updates.length}</div>` : ""}
+      ${sh.result ? `<div class="notice">${esc(sh.result)}</div>` : ""}
+      <div class="row">${sh.result ? `<button class="btn primary" type="button" data-act="close">Terminé</button>` :
+        `<button class="btn primary" type="button" data-act="import-go" ${sh.busy || !(p.adds.length + p.updates.length) ? "disabled" : ""}>Importer</button><button class="btn" type="button" data-act="close" ${sh.busy ? "disabled" : ""}>Annuler</button>`}</div>`;
+  }
+  sheetRoot.innerHTML = `<div class="scrim" data-act="close-scrim"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div><div class="wrap">${inner}</div></div>`;
+  if (sh.mode === "edit") document.getElementById("edit-form").addEventListener("submit", onSave);
+}
+
+/* ---------- Écritures ---------- */
+let toastTimer;
+function toast(msg) {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
+}
+function writeFailed(e) {
+  if (e && e.code === "invalid_argument") { S.canWrite = false; toast("Modification refusée : tu as seulement accès en lecture."); render(); }
+  else if (e && e.code === "quota_exceeded") toast("La base est pleine : supprime des composants avant d'en ajouter.");
+  else toast("La modification n'a pas pu être enregistrée. Réessaie dans un instant.");
+}
+const chains = new Map();
+function enqueue(id, fn) {  // une écriture à la fois par document
+  const p = (chains.get(id) || Promise.resolve()).then(fn).catch(writeFailed);
+  chains.set(id, p); return p;
+}
+const qtyTimers = new Map();
+function bumpQty(id, d) {
+  const it = S.items.get(id); if (!it || !db || !S.canWrite) return;
+  const q = Math.max(0, qtyOf(it) + d);
+  S.pending.set(id, q); render();
+  clearTimeout(qtyTimers.get(id));
+  qtyTimers.set(id, setTimeout(() => {
+    const val = S.pending.get(id);
+    enqueue(id, () => db.doc("items/" + id).update({ qty: val })).then(() => {
+      if (S.pending.get(id) === val) { S.pending.delete(id); render(); }
+    });
+  }, 600));
+}
+function patch(id, data) { if (!db || !S.canWrite) return; return enqueue(id, () => db.doc("items/" + id).update(data)); }
+
+function onSave(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target), sh = S.sheet;
+  const num = v => v === "" || v === null ? null : Math.max(0, Math.round(Number(v)) || 0);
+  const data = {
+    nom: String(fd.get("nom")).trim(), ref: String(fd.get("ref")).trim(), famille: String(fd.get("famille")),
+    qty: num(fd.get("qty")) ?? 0, seuil: num(fd.get("seuil")), caract: String(fd.get("caract")).trim(),
+    notes: String(fd.get("notes")).trim(), kit: String(fd.get("kit")).trim(), etat: String(fd.get("etat")).trim(),
+  };
+  if (!data.nom) return;
+  if (sh.id) {
+    S.pending.delete(sh.id); clearTimeout(qtyTimers.get(sh.id));
+    patch(sh.id, data)?.then(() => toast("Composant enregistré"));
+    S.sheet = { mode: "view", id: sh.id }; renderSheet();
+  } else {
+    const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const ordre = Math.max(0, ...all().map(i => i.ordre || 0)) + 1;
+    enqueue(id, () => db.doc("items/" + id).set({ ...data, categorie: "", fav: false, ordre })).then(() => toast("Composant ajouté"));
+    S.sheet = { mode: "view", id }; closeSheet();
+    location.hash = "f-" + data.famille;
+  }
+}
+
+/* ---------- Excel ---------- */
+let xlsxReady = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return xlsxReady ||= new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload = () => res(); s.onerror = () => { xlsxReady = null; rej(new Error("load")); };
+    document.head.appendChild(s);
+  });
+}
+const COLS = ["ID", "Famille", "Composant", "Référence / modèle", "Quantité", "Seuil stock bas", "Kit / projet", "État", "Favori", "Caractéristiques", "Notes", "Catégorie (Excel d'origine)"];
+async function doExport() {
+  try { await loadXlsx(); } catch { toast("Impossible de charger le module Excel. Vérifie ta connexion."); return; }
+  const rows = sorted(all()).map(i => [i.id, famOf(i).label, i.nom, i.ref || "", qtyOf(i), i.seuil ?? "", i.kit || "", i.etat || "", i.fav ? "oui" : "", i.caract || "", i.notes || "", i.categorie || ""]);
+  const ws = XLSX.utils.aoa_to_sheet([COLS, ...rows]);
+  ws["!cols"] = [8, 24, 40, 24, 9, 10, 14, 10, 7, 50, 50, 24].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Inventaire");
+  const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const d = new Date(), name = `Inventaire Electronix ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.xlsx`;
+  try { await downloads.save({ filename: name, data: new Uint8Array(buf) }); toast("Fichier Excel enregistré"); }
+  catch (e) {
+    if (e && e.code === "declined") return;
+    if (e && e.code === "host_unavailable") toast("Cette app ne peut pas enregistrer de fichier ici : ouvre la page dans un navigateur.");
+    else if (e && e.code === "rate_limited") toast("Une demande est déjà ouverte. Réessaie dans un instant.");
+    else toast("L'export n'a pas pu être enregistré.");
+  }
+}
+
+// Mêmes règles que tools/convert.py
+const NAME_RULES = [["son", ["buzzer", "servomoteur", "moteur"]], ["boutons", ["bouton poussoir"]],
+  ["base", ["resistance", "diode de", "diode axiale", "diode 1n", "transistor", "condensateur", "potentiometre"]], ["cerveaux", ["module horloge", "rtc"]]];
+const CAT_RULES = [["microcontroleurs", "cerveaux"], ["circuits imprimes", "connect"], ["circuit", "cerveaux"], ["optoelectronique", "cerveaux"], ["capteur", "capteurs"],
+  ["led", "lumiere"], ["affichage", "lumiere"], ["eclairage", "lumiere"], ["bouton", "boutons"], ["entree", "boutons"], ["switch", "boutons"],
+  ["communication", "comm"], ["passif", "base"], ["transistor", "base"], ["diode", "base"], ["composants electroniques", "base"],
+  ["connectique", "connect"], ["prototypage", "connect"], ["alimentation", "son"], ["moteur", "son"], ["audio", "son"],
+  ["outillage", "atelier"], ["montage", "atelier"], ["divers", "atelier"]];
+function guessFamily(cat, name) {
+  const n = norm(name);
+  for (const [f, keys] of NAME_RULES) if (keys.some(k => new RegExp("\\b" + k).test(n))) return f;
+  const c = norm(cat);
+  for (const [k, f] of CAT_RULES) if (c.includes(k)) return f;
+  return "atelier";
+}
+const famFromLabel = v => { const n = norm(v); const f = FAMS.find(f => norm(f.label) === n || f.id === n); return f ? f.id : null; };
+const cleanCell = v => { let s = String(v ?? "").trim(); if (/^[—–-]$/.test(s)) s = ""; if (/^\d+\.0$/.test(s)) s = s.slice(0, -2); return s; };
+
+async function readImport(file) {
+  await loadXlsx();
+  const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" });
+  const hi = aoa.findIndex(r => r.some(c => norm(c) === "composant"));
+  if (hi < 0) throw new Error("Colonne « Composant » introuvable dans la première feuille.");
+  const H = aoa[hi].map(norm), col = test => H.findIndex(test);
+  const ix = {
+    id: col(h => h === "id"), fam: col(h => h === "famille"), cat: col(h => h.startsWith("categorie")),
+    nom: col(h => h === "composant"), ref: col(h => h.startsWith("reference")), qty: col(h => h.startsWith("quantite")),
+    seuil: col(h => h.startsWith("seuil")), kit: col(h => h.startsWith("kit")), etat: col(h => h.startsWith("etat")),
+    fav: col(h => h.startsWith("favori")), caract: col(h => h.startsWith("caracteristique")), notes: col(h => h.startsWith("note")),
+  };
+  const get = (r, k) => ix[k] >= 0 ? cleanCell(r[ix[k]]) : undefined;
+  const rows = [];
+  aoa.slice(hi + 1).forEach((r, n) => {
+    const nom = (get(r, "nom") || "").replace(/\s+/g, " ");
+    if (!nom) return;
+    const d = { nom, ref: get(r, "ref") ?? "", caract: get(r, "caract") ?? "", notes: get(r, "notes") ?? "" };
+    if (ix.qty >= 0) d.qty = Math.max(0, Math.round(parseFloat(String(get(r, "qty")).replace(",", "."))) || 0);
+    if (ix.cat >= 0) d.categorie = get(r, "cat");
+    d.famille = (ix.fam >= 0 && famFromLabel(get(r, "fam"))) || guessFamily(d.categorie || "", nom);
+    let etat = get(r, "etat") ?? "", kit = get(r, "kit");
+    if (kit === undefined) {  // ancien format : le kit était rangé dans « État »
+      kit = "";
+      if (norm(etat) === "clock") { kit = "Clock"; etat = ""; }
+      else if (norm(etat).includes("preciva")) { kit = "Kit Preciva"; etat = ""; }
+      else if (etat && norm(etat) !== "usage") { d.notes = d.notes ? d.notes + " — " + etat : etat; etat = ""; }
+      if (norm(nom).includes("preciva")) kit = "Kit Preciva";
+    }
+    d.etat = etat; d.kit = kit;
+    if (ix.seuil >= 0) { const s = get(r, "seuil"); d.seuil = s === "" ? null : Math.max(0, Math.round(Number(s)) || 0); }
+    if (ix.fav >= 0) d.fav = ["oui", "x", "1", "true", "vrai"].includes(norm(get(r, "fav")));
+    rows.push({ id: get(r, "id"), data: d, line: hi + 2 + n });
+  });
+  // Correspondance : par ID, sinon par nom + référence (dans l'ordre, pour les doublons)
+  const byKey = new Map(), used = new Set();
+  for (const it of sorted(all())) { const k = norm(it.nom) + "|" + norm(it.ref); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(it); }
+  const plan = { adds: [], updates: [], same: 0 };
+  let ordre = Math.max(0, ...all().map(i => i.ordre || 0));
+  for (const r of rows) {
+    let ex = r.id && S.items.get(r.id);
+    if (ex && used.has(ex.id)) ex = null;
+    if (!ex) ex = (byKey.get(norm(r.data.nom) + "|" + norm(r.data.ref)) || []).find(i => !used.has(i.id));
+    if (ex) {
+      used.add(ex.id);
+      const ch = {};
+      for (const [k, v] of Object.entries(r.data)) if ((ex[k] ?? (k === "seuil" ? null : "")) !== v && !(k === "fav" && !!ex.fav === v)) ch[k] = v;
+      Object.keys(ch).length ? plan.updates.push({ id: ex.id, data: ch }) : plan.same++;
+    } else {
+      plan.adds.push({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), data: { seuil: null, fav: false, qty: 0, categorie: "", ordre: ++ordre, ...r.data } });
+    }
+  }
+  return plan;
+}
+async function runImport() {
+  const sh = S.sheet, p = sh.plan, jobs = [...p.updates.map(u => ["u", u]), ...p.adds.map(a => ["a", a])];
+  sh.busy = true; sh.done = 0; renderSheet();
+  let fail = 0;
+  const worker = async () => {
+    while (jobs.length) {
+      const [t, j] = jobs.shift();
+      const run = () => t === "u" ? db.doc("items/" + j.id).update(j.data) : db.doc("items/" + j.id).set(j.data);
+      try { await run(); }
+      catch (e) {
+        if (e && (e.code === "resource_exhausted" || e.code === "unavailable")) {
+          await new Promise(r => setTimeout(r, 1500 + Math.random() * 1000));
+          try { await run(); } catch { fail++; }
+        } else { fail++; if (e && e.code === "invalid_argument") { S.canWrite = false; jobs.length = 0; } }
+      }
+      sh.done++; if (S.sheet === sh) renderSheet();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  sh.busy = false;
+  sh.result = fail ? `${sh.done - fail} lignes importées, ${fail} en échec. Relance l'import pour réessayer les lignes manquantes.` : `Import terminé : ${p.adds.length} ajoutés, ${p.updates.length} mis à jour.`;
+  if (S.sheet === sh) renderSheet();
+}
+
+/* ---------- Évènements ---------- */
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-act]"); if (!el || el.disabled) return;
+  const a = el.dataset.act, id = el.dataset.id;
+  switch (a) {
+    case "inc": bumpQty(id, 1); break;
+    case "dec": bumpQty(id, -1); break;
+    case "open": openSheet({ mode: "view", id }); break;
+    case "close": closeSheet(); break;
+    case "close-scrim": if (!(S.sheet && S.sheet.busy)) closeSheet(); break;
+    case "back": S.sheet = { mode: "view", id: S.sheet.id }; renderSheet(); break;
+    case "chart": S.chart = el.dataset.v; render(); break;
+    case "sort": S.sort = el.dataset.v; try { localStorage.setItem("tri", S.sort); } catch {} render(); break;
+    case "fav": { const it = S.items.get(id); if (it) patch(id, { fav: !it.fav }); break; }
+    case "seuil-inc": case "seuil-dec": {
+      const it = S.items.get(id); if (!it) break;
+      const cur = it.seuil === null || it.seuil === undefined || it.seuil === "" ? null : Number(it.seuil);
+      const next = a === "seuil-inc" ? (cur === null ? 1 : cur + 1) : (cur <= 1 ? null : cur - 1);
+      patch(id, { seuil: next }); break;
+    }
+    case "edit": S.sheet = { mode: "edit", id }; renderSheet(); break;
+    case "add": openSheet({ mode: "edit", id: null, fam: el.dataset.fam || "cerveaux" }); break;
+    case "del": S.sheet.confirmDel = true; renderSheet(); break;
+    case "del-no": S.sheet.confirmDel = false; renderSheet(); break;
+    case "del-yes": { const did = S.sheet.id; enqueue(did, () => db.doc("items/" + did).delete()).then(() => toast("Composant supprimé")); closeSheet(); break; }
+    case "menu": openSheet({ mode: "menu" }); break;
+    case "export": doExport(); break;
+    case "import": document.getElementById("file").click(); break;
+    case "import-go": runImport(); break;
+    case "clear-search": qInput.value = ""; setSearch(""); qInput.focus(); break;
+  }
+});
+document.getElementById("file").addEventListener("change", async ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  try { const plan = await readImport(f); openSheet({ mode: "import", plan, file: f.name }); }
+  catch (e) { openSheet({ mode: "menu", msg: "Ce fichier n'a pas pu être lu. " + (e && e.message && e.message !== "load" ? e.message : "Vérifie que c'est bien un fichier Excel.") }); }
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && S.sheet && !S.sheet.busy) closeSheet(); });
+
+const qInput = document.getElementById("q"), qClear = document.querySelector(".search .clear");
+let qTimer;
+function setSearch(v) { S.search = v; qClear.hidden = !v; render(); }
+qInput.addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => setSearch(qInput.value), 120); });
+window.addEventListener("hashchange", () => { if (S.search) { qInput.value = ""; S.search = ""; qClear.hidden = true; } closeSheet(); render(); window.scrollTo(0, 0); });
+
+try { const t = localStorage.getItem("tri"); if (["ordre", "nom", "qty"].includes(t)) S.sort = t; } catch {}
+
+/* ---------- Démarrage ---------- */
+render();
+(async () => {
+  const c = window.claude;
+  if (!c || !c.use) { S.error = "nodb"; render(); return; }
+  c.use("downloads").then(d => { downloads = d; if (S.sheet && S.sheet.mode === "menu") renderSheet(); });
+  c.use("user").then(async u => { if (!u) return; const w = await u.can("data.write"); if (w === false) { S.canWrite = false; render(); } });
+  db = await c.use("db");
+  if (!db) { S.error = "nodb"; render(); return; }
+  const timer = setTimeout(() => { if (!S.confirmed) { S.slow = true; render(); } }, 10000);
+  db.collection("items").onSnapshot(snap => {
+    S.items = new Map(snap.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    for (const [id, q] of S.pending) { const it = S.items.get(id); if (!it) S.pending.delete(id); }
+    S.loaded = true;
+    if (!snap.metadata.fromCache) { S.confirmed = true; S.slow = false; clearTimeout(timer); }
+    render();
+  }, err => { clearTimeout(timer); S.error = err.code || "unavailable"; render(); });
+})();
+})();
+</script>
+
+</body></html>
